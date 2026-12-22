@@ -202,9 +202,9 @@ pub struct Top {
     pub write: ValAndPid<f64>,
     #[cfg(target_os = "linux")]
     pub iowait: ValAndPid<f64>,
-    #[cfg(all(target_os = "linux", gpu))]
+    #[cfg(gpu)]
     pub gpu: ValAndPid<u64>,
-    #[cfg(all(target_os = "linux", gpu))]
+    #[cfg(gpu)]
     pub frame_buffer: ValAndPid<u64>,
 }
 impl Top {
@@ -217,9 +217,9 @@ impl Top {
         self.write.update(zp.get_write_bytes_sec(tick_rate), zp.pid);
         #[cfg(target_os = "linux")]
         self.iowait.update(zp.get_io_wait(tick_rate), zp.pid);
-        #[cfg(all(target_os = "linux", gpu))]
+        #[cfg(gpu)]
         self.gpu.update(zp.gpu_usage, zp.pid);
-        #[cfg(all(target_os = "linux", gpu))]
+        #[cfg(gpu)]
         self.frame_buffer.update(zp.fb_utilization, zp.pid);
     }
 }
