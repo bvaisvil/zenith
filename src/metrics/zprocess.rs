@@ -528,7 +528,7 @@ impl ZProcess {
             }
             ProcessTableSortBy::Priority => |pa, pb, _tick| pa.priority.cmp(&pb.priority),
             ProcessTableSortBy::Nice => {
-                |pa, pb, _tick| pa.priority.partial_cmp(&pb.nice).unwrap_or(Equal)
+                |pa, pb, _tick| pa.nice.partial_cmp(&pb.nice).unwrap_or(Equal)
             }
             ProcessTableSortBy::Virt => |pa, pb, _tick| pa.virtual_memory.cmp(&pb.virtual_memory),
             ProcessTableSortBy::Cmd => |pa, pb, _tick| pa.name.cmp(&pb.name),
