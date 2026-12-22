@@ -406,7 +406,7 @@ impl ZProcess {
         }
     }
 
-    #[cfg(all(not(feature = "nvidia"), not(target_os = "linux")))]
+    #[cfg(all(not(gpu), not(target_os = "linux")))]
     /// returns a pointer to a comparator function, not a closure
     pub fn field_comparator(
         sortfield: ProcessTableSortBy,
@@ -435,7 +435,7 @@ impl ZProcess {
         }
     }
 
-    #[cfg(all(feature = "nvidia", not(target_os = "linux")))]
+    #[cfg(all(gpu, not(target_os = "linux")))]
     /// returns a pointer to a comparator function, not a closure
     pub fn field_comparator(
         sortfield: ProcessTableSortBy,
@@ -472,7 +472,7 @@ impl ZProcess {
         }
     }
 
-    #[cfg(all(not(feature = "nvidia"), target_os = "linux"))]
+    #[cfg(all(not(gpu), target_os = "linux"))]
     /// returns a pointer to a comparator function, not a closure
     pub fn field_comparator(
         sortfield: ProcessTableSortBy,
@@ -510,7 +510,7 @@ impl ZProcess {
         }
     }
 
-    #[cfg(all(feature = "nvidia", target_os = "linux"))]
+    #[cfg(all(gpu, target_os = "linux"))]
     /// returns a pointer to a comparator function, not a closure
     pub fn field_comparator(
         sortfield: ProcessTableSortBy,

@@ -323,11 +323,11 @@ Usage: {} [OPTIONS]
 
     let graphics_height = {
         // attribute used instead of if cfg! because if cfg! does not handle conditional existence of struct fields
-        #[cfg(feature = "nvidia")]
+        #[cfg(gpu)]
         {
             opts.graphics_height
         }
-        #[cfg(not(feature = "nvidia"))]
+        #[cfg(not(gpu))]
         {
             0
         }
@@ -392,7 +392,7 @@ struct ZOptions {
     refresh_rate: u64,
 
     /// Min Percent Height of Graphics Card visualization.
-    #[cfg(feature = "nvidia")]
+    #[cfg(gpu)]
     #[options(short = "g", long = "graphics-height", default = "17", meta = "INT")]
     graphics_height: u16,
 }

@@ -40,7 +40,7 @@ use std::path::{Path, PathBuf};
 use sysinfo::{Component, Components, Disk, Disks, Networks, System};
 use uzers::{Users, UsersCache};
 
-#[cfg(all(feature = "nvidia", not(target_os = "linux")))]
+#[cfg(all(gpu, not(target_os = "linux")))]
 #[derive(FromPrimitive, PartialEq, Copy, Clone)]
 pub enum ProcessTableSortBy {
     Pid = 0,
@@ -59,7 +59,7 @@ pub enum ProcessTableSortBy {
     Cmd = 13,
 }
 
-#[cfg(all(feature = "nvidia", target_os = "linux"))]
+#[cfg(all(gpu, target_os = "linux"))]
 #[derive(FromPrimitive, PartialEq, Copy, Clone)]
 pub enum ProcessTableSortBy {
     Pid = 0,
@@ -79,7 +79,7 @@ pub enum ProcessTableSortBy {
     Cmd = 14,
 }
 
-#[cfg(all(not(feature = "nvidia"), not(target_os = "linux")))]
+#[cfg(all(not(gpu), not(target_os = "linux")))]
 #[derive(FromPrimitive, PartialEq, Copy, Clone)]
 pub enum ProcessTableSortBy {
     Pid = 0,
@@ -96,7 +96,7 @@ pub enum ProcessTableSortBy {
     Cmd = 11,
 }
 
-#[cfg(all(not(feature = "nvidia"), target_os = "linux"))]
+#[cfg(all(not(gpu), target_os = "linux"))]
 #[derive(FromPrimitive, PartialEq, Copy, Clone)]
 pub enum ProcessTableSortBy {
     Pid = 0,
@@ -202,9 +202,9 @@ pub struct Top {
     pub write: ValAndPid<f64>,
     #[cfg(target_os = "linux")]
     pub iowait: ValAndPid<f64>,
-    #[cfg(all(target_os = "linux", feature = "nvidia"))]
+    #[cfg(all(target_os = "linux", gpu))]
     pub gpu: ValAndPid<u64>,
-    #[cfg(all(target_os = "linux", feature = "nvidia"))]
+    #[cfg(all(target_os = "linux", gpu))]
     pub frame_buffer: ValAndPid<u64>,
 }
 impl Top {
@@ -217,9 +217,9 @@ impl Top {
         self.write.update(zp.get_write_bytes_sec(tick_rate), zp.pid);
         #[cfg(target_os = "linux")]
         self.iowait.update(zp.get_io_wait(tick_rate), zp.pid);
-        #[cfg(all(target_os = "linux", feature = "nvidia"))]
+        #[cfg(all(target_os = "linux", gpu))]
         self.gpu.update(zp.gpu_usage, zp.pid);
-        #[cfg(all(target_os = "linux", feature = "nvidia"))]
+        #[cfg(all(target_os = "linux", gpu))]
         self.frame_buffer.update(zp.fb_utilization, zp.pid);
     }
 }
