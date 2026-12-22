@@ -77,9 +77,9 @@ pub fn render_process_table(
     ];
     #[cfg(target_os = "linux")]
     header.push(String::from("IOWAIT% "));
-    #[cfg(feature = "nvidia")]
+    #[cfg(gpu)]
     header.push(String::from("GPU% "));
-    #[cfg(feature = "nvidia")]
+    #[cfg(gpu)]
     header.push(String::from("FB%  "));
     //figure column widths
     let mut widths = Vec::with_capacity(header.len() + 1);
@@ -240,13 +240,13 @@ fn render_rows<'a>(
                 app.top_pids.iowait.pid,
                 format!("{:>5.1}", p.get_io_wait(&app.histogram_map.tick)),
             ));
-            #[cfg(feature = "nvidia")]
+            #[cfg(gpu)]
             row.push(set_process_row_style(
                 p.pid,
                 app.top_pids.gpu.pid,
                 format!("{:>4.0}", p.gpu_usage),
             ));
-            #[cfg(feature = "nvidia")]
+            #[cfg(gpu)]
             row.push(set_process_row_style(
                 p.pid,
                 app.top_pids.frame_buffer.pid,
