@@ -61,7 +61,7 @@ fn cpu_title<'a>(app: &'a CPUTimeApp, histogram: &'a [u64]) -> Line<'a> {
         } else if max_temp < cold_threshold {
             Span::styled(numbers_txt, Style::default().fg(Color::Cyan))
         } else {
-            Span::raw(numbers_txt)
+            Span::styled(numbers_txt, ok_style())
         };
 
         // Return all three spans so brackets only appear when there are sensors
@@ -313,4 +313,49 @@ pub fn render_cpu(
     render_cpu_histogram(app, cpu_mem[0], f, &view);
     render_memory_histogram(app, cpu_mem[1], f, &view);
     render_cpu_bars(app, cpu_layout[0], f, &border_style);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::metrics::Sensor;
+    use std::time::Duration;
+
+    fn temp_span(temps: &[f32]) -> (String, Style) {
+        let mut app = CPUTimeApp::new(Duration::from_secs(2), None);
+        app.sensors = temps
+            .iter()
+            .map(|t| Sensor {
+                name: String::from("cpu"),
+                current_temp: *t,
+                critical: 0.0,
+                high: 0.0,
+            })
+            .collect();
+        let title = cpu_title(&app, &[]);
+        // expect: cpu_title always adds a temperature span when sensors is not empty
+        let span = title
+            .spans
+            .iter()
+            .find(|s| s.content.contains("°C"))
+            .expect("title should have a temperature when there are sensors");
+        (span.content.to_string(), span.style)
+    }
+
+    #[test]
+    fn test_cpu_title_temp_nominal_is_ok_style() {
+        for temp in [40.0, 55.0, 70.0] {
+            assert_eq!(temp_span(&[temp]).1, ok_style(), "{temp}");
+        }
+        assert_eq!(
+            temp_span(&[30.0, 55.0]),
+            (String::from(" 30, 55°C"), ok_style())
+        );
+    }
+
+    #[test]
+    fn test_cpu_title_temp_hot_and_cold_styles() {
+        assert_eq!(temp_span(&[55.0, 71.0]).1, max_style());
+        assert_eq!(temp_span(&[39.0]).1, Style::default().fg(Color::Cyan));
+    }
 }
