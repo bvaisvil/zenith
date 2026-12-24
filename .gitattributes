@@ -1,0 +1,2 @@
+# Debian supplies its own debian/ folder, so leave ours out of source archives.
+/debian export-ignore

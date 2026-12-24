@@ -9,7 +9,6 @@ Dates are the GitHub release dates.
 
 ### Changed
 
-- **Building now requires Rust 1.88 or later** (needed by ratatui 0.30). ([#200])
 - Upgraded `ratatui` to 0.30 and `crossterm` to 0.29. ([#200])
 - Only the percentage is colored in the `MEM` and `SWP` readouts, not the byte counts. ([#195], @hirehamir)
 - CPU and GPU temperatures are formatted consistently: normal CPU temperatures are green, and GPU temperatures show a degree symbol. ([#197], @Ali-Karaki)
@@ -32,7 +31,7 @@ Dates are the GitHub release dates.
 ### Changed
 
 - The interface stays responsive while scrolling, because all waiting input is handled before redrawing. ([#190], [#192])
-- Updated `starship-battery` to 0.11. ([#193])
+- Updated `starship-battery` to 0.11. **Building now requires Rust 1.89 or later.** ([#193])
 
 ### Fixed
 

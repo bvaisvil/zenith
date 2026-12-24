@@ -1,10 +1,25 @@
 #!/usr/bin/make -f
 
+# Leave symbols in the binary: dh_strip moves them to the zenith-dbgsym package.
+export CARGO_PROFILE_RELEASE_DEBUG = 1
+export CARGO_PROFILE_RELEASE_STRIP = false
+
 %:
 	dh $@
 
+# Always build with NVIDIA support instead of detecting a driver on the build
+# machine, so that the result doesn't depend on where it is built.
 override_dh_auto_build:
-	dh_auto_build -- all
+	dh_auto_build -- nvidia CARGO_BUILD="cargo build --release --locked"
+
+override_dh_auto_test:
+ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
+	cargo test --release --locked --features nvidia
+endif
 
 override_dh_auto_install:
 	dh_auto_install -- PREFIX=/usr
+
+# "make clean" runs cargo, which may not be installed when only cleaning.
+override_dh_auto_clean:
+	rm -rf target build
