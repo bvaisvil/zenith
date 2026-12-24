@@ -140,7 +140,7 @@ pub fn render_graphics(
             ),
             Span::raw("] TEMP ["),
             Span::styled(
-                format!("{:} C / {:} C", gd.temperature, gd.temperature_max),
+                format!("{:}°C / {:}°C", gd.temperature, gd.temperature_max),
                 if gd.temperature > gd.temperature_max {
                     max_style()
                 } else {
@@ -178,4 +178,50 @@ pub fn render_graphics(
         )
         .highlight_symbol("→");
     f.render_stateful_widget(devices_list, gfx_layout[0], gfx_list_state);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::metrics::graphics::device::GraphicsDevice;
+    use ratatui::{backend::TestBackend, Terminal};
+    use std::time::Duration;
+
+    #[test]
+    fn test_render_graphics_temp_has_degree_symbol() {
+        let mut app = CPUTimeApp::new(Duration::from_secs(2), None);
+        let mut gd = GraphicsDevice::new(String::from("gpu0"));
+        gd.temperature = 45;
+        gd.temperature_max = 90;
+        app.histogram_map
+            .add_value_to(&HistogramKind::GpuUse(gd.uuid.clone()), 1);
+        app.histogram_map
+            .add_value_to(&HistogramKind::GpuMem(gd.uuid.clone()), 1);
+        app.gfx_devices = vec![gd];
+
+        let view = View {
+            zoom_factor: 1,
+            update_number: 0,
+            width: 0,
+            offset: 0,
+        };
+        // expect: TestBackend draws to memory, so creating it and drawing cannot fail
+        let mut terminal =
+            Terminal::new(TestBackend::new(140, 10)).expect("test backend cannot fail");
+        terminal
+            .draw(|f| {
+                render_graphics(
+                    &app,
+                    f.area(),
+                    f,
+                    view,
+                    &mut ListState::default(),
+                    Style::default(),
+                )
+            })
+            .expect("test backend cannot fail");
+
+        let screen = terminal.backend().to_string();
+        assert!(screen.contains("TEMP [45°C / 90°C]"), "{}", screen);
+    }
 }
