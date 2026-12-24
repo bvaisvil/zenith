@@ -13,9 +13,9 @@ jobs:
   security_audit:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v1
+      - uses: actions/checkout@v1.2.0
       - name: Install prebuilt cargo-audit
-        uses: taiki-e/install-action@v2
+        uses: taiki-e/install-action@v2.91.8
         with:
           tool: cargo-audit
           fallback: none
