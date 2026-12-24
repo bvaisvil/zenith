@@ -151,15 +151,7 @@ impl GraphicsExt for CPUTimeApp {
             }
 
             debug!("{:}", gd);
-            // mock device code to test multiple cards.
-            // let mut gd2 = gd.clone();
-            // mock device code continues after next statement.
             self.gfx_devices.push(gd);
-            // mock device code continues.
-            // gd2.name = String::from("Card2");
-            // gd2.max_clock = 1000;
-            // self.gfx_devices.push(gd2);
-            // mock device code ends.
         }
 
         self.update_total(total);
