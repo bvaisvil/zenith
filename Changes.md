@@ -7,6 +7,8 @@ Dates are the GitHub release dates.
 
 ## [Unreleased]
 
+## [0.15.2] - 2026-12-24
+
 ### Changed
 
 - Upgraded `ratatui` to 0.30 and `crossterm` to 0.29. ([#200])
