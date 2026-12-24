@@ -54,7 +54,7 @@ Download one of the compiled [releases](https://github.com/bvaisvil/zenith/relea
 
 ### Debian/Ubuntu based Linux distributions (64-bit)
 
-The latest 64-bit deb packages are available [here](https://github.com/bvaisvil/zenith/releases) and require distributions based on Debian >= 9 or Ubuntu >= 16.04
+The latest 64-bit deb packages are available [here](https://github.com/bvaisvil/zenith/releases) and require glibc 2.34 or later (Debian >= 12 or Ubuntu >= 22.04)
 
 You can also install and update the `.deb` packages we publish in our GitHub releases page using [deb-get](https://github.com/wimpysworld/deb-get).
 First install `deb-get` using these commands in a terminal:
@@ -124,8 +124,6 @@ Install from your preferred package manager or preferrably use [rustup.rs](https
 - CentOS/RHL/Fedora
 `sudo [yum/dnf] install clang`
 
-Zenith builds under rustc version >= 1.88.0.
-
 ```
 cd zenith
 cargo build --release
@@ -142,11 +140,13 @@ current system and builds the appropriate flavor on Linux.
 
 ```make && sudo make install```
 
-If for some reason the Makefile incorrectly detects NVIDIA driver installation
-or in case of a broken installation (e.g. libnvidia-ml.so.1 present but no
-libnvidia-ml.so) then explicitly skip it using the `base` target:
+To choose the flavor yourself instead of relying on detection, use the `base`
+target (no NVIDIA support) or the `nvidia` target:
 
 ```make base && sudo make install```
+
+The NVIDIA library is loaded when zenith runs, so neither the driver nor a GPU is
+needed to build with NVIDIA support.
 
 The default installation path is `/usr/local` so `make install` requires root
 privileges above. To install in a custom location use PREFIX like below:
@@ -163,50 +163,22 @@ The make file provides for building fully static versions on Linux against the m
 It requires musl-gcc to be installed on the system. Install "musl-tools" package on debian/ubuntu
 derivatives, "musl-gcc" on fedora and equivalent on other distributions from their standard repos.
 
-Use the target "linux-static" to build it. This will create a tarball containing the executable
-accompanied with file containing sha256 sum.
+Use the target "linux-static" to build it for the architecture of the current machine. This will
+create a tarball containing the executable accompanied with file containing sha256 sum.
 
-NVIDIA drivers normally do not ship with static versions of the libraries, so the static
-build skips that configuration. However, if you somehow get hold of static NVIDIA
-libraries or are okay for dynamic linking for that executable, then you can explicitly
-set the BUILD_NVIDIA flag to true:
-
-```make linux-static BUILD_NVIDIA=true```
-
-### Building with NVIDIA support in a virtual environment
-
-If one needs to build with NVIDIA support in a virtual environment, then it requires some more
-setup since typically the VM software is unable to directly expose NVIDIA GPU.
-Unlike the runtime zenith script, the Makefile has been setup to detect only the presence of
-required NVIDIA libraries, so it is possible to build with NVIDIA support even when without
-NVIDIA GPU.
-
-Install the nvidia driver package as per the distribution recommended way. For example
-in Ubuntu < 18.04 add the NVIDIA PPA (https://launchpad.net/~graphics-drivers/+archive/ubuntu/ppa)
-and install the nvidia-430 package. For newer versions install nvidia-driver-440/450 package.
-
-After that disable the actual use of the driver using "sudo prime-select intel". Then while
-building with Makefile you will need to explicitly add the NVIDIA library path to LD_LIBRARY_PATH.
-For instance on Ubuntu and derivatives, something like:
-
-```
-  export LD_LIBRARY_PATH=/usr/lib/nvidia-430
-  make && sudo make install
-```
+Static builds do not support NVIDIA GPUs, because a fully static executable cannot load the
+NVIDIA library at runtime.
 
 ### Building deb package
 
 Debian package support is present in the source tree. Install devscripts package and use standard
 options like "debuild -b -uc -us" to build an unsigned deb package in the directory above.
-In a virtual environment build, LD_LIBRARY_PATH can be explicitly set like:
-
-```debuild -eLD_LIBRARY_PATH=/usr/lib/nvidia-430 -b -uc -us```
 
 Cargo can be installed from the repositories or the standard rustup way. Latter would be normally
-recommended if one needs to do anything more than just building in a virtual environment. For
-that case $HOME/.cargo/bin should be in PATH and mark PATH so that debuild does not sanitize it:
+recommended, since distribution packages can be older than the required version. For that case
+$HOME/.cargo/bin should be in PATH and mark PATH so that debuild does not sanitize it:
 
-```debuild -ePATH -eLD_LIBRARY_PATH=/usr/lib/nvidia-430 -b -uc -us```
+```debuild -ePATH -b -uc -us```
 
 Clean up using "./debian/rules clean" rather than "make clean" to clear debian build files too.
 
@@ -225,7 +197,7 @@ FLAGS:
 
 OPTIONS:
     -c, --cpu-height <INT>        Min Percent Height of CPU/Memory visualization. [default: 17]
-        --db <STRING>             Database to use, if any. [default: ~/.zenith]
+        --db <STRING>             Database to use, if any. [default: zenith in the user cache directory, e.g. ~/.cache/zenith]
     -d, --disk-height <INT>       Min Percent Height of Disk visualization. [default: 17]
     -n, --net-height <INT>        Min Percent Height of Network visualization. [default: 17]
     -p, --process-height <INT>    Min Percent Height of Process Table. [default: 32]
@@ -245,17 +217,42 @@ Tab switches the active section. Active sections can be expanded (e) and minimiz
 Back tick (`) resets the chart to current time and max zoom.
 Using these options you can create the layout you want.
 
-In zenith 'h' key will show this help:
+### Keys
 
-<img src="./assets/help.png" alt="Running zenith on iTerm2 on MacOS">
+Press `h` in zenith to show help.
+
+| Key | Action |
+| --- | --- |
+| `h` | Toggle the help screen |
+| `q` | Quit |
+| `Tab` / `Shift`+`Tab` | Select the next / previous section |
+| `e` / `m` | Expand / shrink the selected section |
+| `i` or `F1` | Choose which sections are shown |
+| `a` | Switch File Systems between activity and usage |
+| `+` / `-` | Zoom charts in / out |
+| `←` / `→` | Move back / forward in time |
+| `` ` `` | Reset charts to the current time |
+
+In the process table:
+
+| Key | Action |
+| --- | --- |
+| `↑` / `↓` | Move one line |
+| `PgUp` / `PgDown` | Move one screen |
+| `Home` / `End` | Move to the top / bottom |
+| `Enter` | Focus on the selected process |
+| `,` / `.` | Change the sort column |
+| `;` | Switch between ascending and descending |
+| `/` | Filter processes (`Esc` to leave) |
+| `p` | Toggle paths |
 
 ## Built using these great crates
 
-- [ratatui](https://github.com/ratatui-org/ratatui)
+- [ratatui](https://github.com/ratatui/ratatui)
 - [sysinfo](https://github.com/GuillaumeGomez/sysinfo)
 - [heim](https://github.com/heim-rs/heim)
-- [battery](https://github.com/svartalf/rust-battery)
+- [starship-battery](https://github.com/starship/rust-battery)
 - [serde](https://github.com/serde-rs/serde)
 - [gumdrop](https://github.com/murarth/gumdrop)
-- [nvml-wrapper](https://github.com/Cldfire/nvml-wrapper)
+- [nvml-wrapper](https://github.com/rust-nvml/nvml-wrapper)
 - [linux-taskstats-rs](https://github.com/kawamuray/linux-taskstats-rs)
