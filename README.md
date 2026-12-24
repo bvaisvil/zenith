@@ -113,7 +113,7 @@ cargo install --features nvidia --git https://github.com/bvaisvil/zenith.git
 
 ### Prerequisites
 
-Building requires rust version >= 1.88 and libclang development packages.
+Building requires rust version >= 1.89 and libclang development packages.
 
 #### Rust:
 Install from your preferred package manager or preferrably use [rustup.rs](https://rustup.rs/)
@@ -171,14 +171,24 @@ NVIDIA library at runtime.
 
 ### Building deb package
 
-Debian package support is present in the source tree. Install devscripts package and use standard
-options like "debuild -b -uc -us" to build an unsigned deb package in the directory above.
+The `debian` folder builds a package with NVIDIA support, which is used only if the NVIDIA
+library is present at runtime. Building needs internet access to download the dependencies.
 
-Cargo can be installed from the repositories or the standard rustup way. Latter would be normally
-recommended, since distribution packages can be older than the required version. For that case
-$HOME/.cargo/bin should be in PATH and mark PATH so that debuild does not sanitize it:
+Install the build tools, then build an unsigned package in the directory above:
 
-```debuild -ePATH -b -uc -us```
+```bash
+sudo apt install build-essential debhelper devscripts libclang-dev
+sudo apt install cargo rustc
+debuild -b -uc -us
+```
+
+If your distribution's Rust is older than 1.89, use [rustup.rs](https://rustup.rs/) instead of
+the `cargo` and `rustc` packages. `-d` skips the check for those packages, and the other options
+let the build find your toolchain:
+
+```bash
+debuild -d -ePATH -eRUSTUP_HOME="$HOME/.rustup" -b -uc -us
+```
 
 Clean up using "./debian/rules clean" rather than "make clean" to clear debian build files too.
 

@@ -1,3 +1,13 @@
+zenith (0.15.1-1) UNRELEASED; urgency=medium
+
+  * Update to new upstream release.
+  * Always build with NVIDIA support, which is detected at runtime.
+  * Run the tests during the build.
+  * Use debhelper compat level 13 and declare the Rust build dependencies.
+  * Switch to source format 3.0 (quilt) and add a watch file.
+
+ -- Benjamin Vaisvil <ben@neuon.com>  Thu, 24 Dec 2026 13:00:00 -0600
+
 zenith (0.14.2-1) unstable; urgency=low
 
   * Update dependency which had a security fix.
@@ -11,13 +21,13 @@ zenith (0.14.1-1) unstable; urgency=high
  -- Benjamin Vaisvil <benjamini@gmail.com>  Fri, 29 Mar 2024 17:09:00 +0600
 
 zenith (0.14.0-1) unstable; urgency=medium
-  
+
   * Update to new upstream release.
 
  -- Benjamin Vaisvil <benjamini@gmail.com>  Wed, 22 Feb 2023 21:33:00 +0600
 
 zenith (0.13.0-1) unstable; urgency=medium
-  
+
   * Update to new upstream release.
 
  -- Benjamin Vaisvil <benjamini@gmail.com>  Tue, 08 Mar 2022 11:17:00 +0600
