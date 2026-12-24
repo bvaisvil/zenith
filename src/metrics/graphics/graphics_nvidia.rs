@@ -151,15 +151,7 @@ impl GraphicsExt for CPUTimeApp {
             }
 
             debug!("{:}", gd);
-            // mock device code to test multiple cards.
-            // let mut gd2 = gd.clone();
-            // mock device code continues after next statement.
             self.gfx_devices.push(gd);
-            // mock device code continues.
-            // gd2.name = String::from("Card2");
-            // gd2.max_clock = 1000;
-            // self.gfx_devices.push(gd2);
-            // mock device code ends.
         }
 
         self.update_total(total);
@@ -199,18 +191,25 @@ impl GraphicsExt for CPUTimeApp {
     }
 
     fn update_gpu_utilization(&mut self) {
-        for d in &mut self.gfx_devices.iter().skip(1) {
+        for proc in self.process_map.values_mut() {
+            proc.gpu_usage = 0;
+            proc.fb_utilization = 0;
+            proc.sm_utilization = 0;
+            proc.enc_utilization = 0;
+            proc.dec_utilization = 0;
+        }
+        for d in &mut self.gfx_devices.iter() {
             for p in &d.processes {
                 let proc = self
                     .process_map
                     .get_mut(&p.pid.try_into().expect("negative pid makes no sense"));
                 if let Some(proc) = proc {
-                    proc.gpu_usage =
+                    proc.gpu_usage +=
                         (p.sm_utilization + p.dec_utilization + p.enc_utilization) as u64;
-                    proc.fb_utilization = p.mem_utilization as u64;
-                    proc.dec_utilization = p.dec_utilization as u64;
-                    proc.enc_utilization = p.enc_utilization as u64;
-                    proc.enc_utilization = p.enc_utilization as u64;
+                    proc.fb_utilization += p.mem_utilization as u64;
+                    proc.dec_utilization += p.dec_utilization as u64;
+                    proc.enc_utilization += p.enc_utilization as u64;
+                    proc.enc_utilization += p.enc_utilization as u64;
                 }
             }
         }
