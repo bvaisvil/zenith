@@ -38,7 +38,7 @@ jobs:
           toolchain: stable
           override: true
       - name: Cargo clippy
-        run: cargo clippy
+        run: cargo clippy -- --deny warnings
   fmt:
     runs-on: ubuntu-latest
     steps:

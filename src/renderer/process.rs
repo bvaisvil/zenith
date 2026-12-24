@@ -302,10 +302,10 @@ pub fn render_process(
 
     //Block::default().borders(Borders::LEFT).render(f, h_sections[1]);
 
-    let alive = if p.end_time.is_some() {
+    let alive = if let Some(end_time) = p.end_time {
         format!(
             "dead since {:}",
-            DateTime::<Local>::from(UNIX_EPOCH + Duration::from_secs(p.end_time.unwrap()))
+            DateTime::<Local>::from(UNIX_EPOCH + Duration::from_secs(end_time))
         )
     } else {
         "alive".to_string()
