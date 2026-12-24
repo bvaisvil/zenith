@@ -198,7 +198,7 @@ impl GraphicsExt for CPUTimeApp {
             proc.enc_utilization = 0;
             proc.dec_utilization = 0;
         }
-        for d in &mut self.gfx_devices.iter() {
+        for d in &mut self.gfx_devices {
             for p in &d.processes {
                 let proc = self
                     .process_map
@@ -209,7 +209,7 @@ impl GraphicsExt for CPUTimeApp {
                     proc.fb_utilization += p.mem_utilization as u64;
                     proc.dec_utilization += p.dec_utilization as u64;
                     proc.enc_utilization += p.enc_utilization as u64;
-                    proc.enc_utilization += p.enc_utilization as u64;
+                    proc.sm_utilization += p.sm_utilization as u64;
                 }
             }
         }
