@@ -13,7 +13,7 @@ workflows:
         - 'actions/checkout@v4.4.0'
         - 'actions/upload-artifact@v4.6.2'
         - 'houseabsolute/actions-rust-cross@v1.0.8'
-        - 'houseabsolute/actions-rust-release@v0.0.9'
+        - 'houseabsolute/actions-rust-release@v1.0.1'
 dependencies:
     'actions-rs/toolchain@v1.0.7':
         ref: 'v1.0.7'
@@ -40,14 +40,19 @@ dependencies:
         commit: 'sha1-11d5960a326750d5838078e36cf38b85af677262'
         owner_id: 44036562
         repo_id: 197814629
+    'actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c':
+        ref: 'v8.0.1'
+        commit: 'sha1-3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c'
+        owner_id: 44036562
+        repo_id: 192626254
+    'actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a':
+        ref: 'v7.0.1'
+        commit: 'sha1-043fb46d1a93c77aae656e7c1c64a875d1fc6a0a'
+        owner_id: 44036562
+        repo_id: 192625955
     'actions/upload-artifact@v4.6.2':
         ref: 'v4.6.2'
         commit: 'sha1-ea165f8d65b6e75b540449e92b4886f43607fa02'
-        owner_id: 44036562
-        repo_id: 192625955
-    'actions/upload-artifact@v7':
-        ref: 'v7'
-        commit: 'sha1-cf430e030ddbb5b0abf93d22962f4752f3646cd9'
         owner_id: 44036562
         repo_id: 192625955
     'dtolnay/rust-toolchain@master':
@@ -64,19 +69,14 @@ dependencies:
             - 'actions/cache@v5'
             - 'dtolnay/rust-toolchain@master'
             - 'swatinem/rust-cache@v2'
-    'houseabsolute/actions-rust-release@v0.0.9':
-        ref: 'v0.0.9'
-        commit: 'sha1-e47c661840f938dcc4587f52ef780bf05b1e1381'
+    'houseabsolute/actions-rust-release@v1.0.1':
+        ref: 'v1.0.1'
+        commit: 'sha1-9e126fd5fc18f4cecf358b3909f3991ad59663dc'
         owner_id: 9559342
         repo_id: 851202811
         uses:
-            - 'actions/upload-artifact@v7'
-            - 'softprops/action-gh-release@v3'
-    'softprops/action-gh-release@v3':
-        ref: 'v3'
-        commit: 'sha1-b8fc24e13ab96efed5a0dd7ec0e96411a26065e3'
-        owner_id: 2242
-        repo_id: 204253808
+            - 'actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c'
+            - 'actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a'
     'swatinem/rust-cache@v2':
         ref: 'v2'
         commit: 'sha1-d1527c8f67ef9af357290475d4af4b0fab8f12e0'
