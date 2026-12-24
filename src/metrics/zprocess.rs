@@ -352,7 +352,7 @@ impl ZProcess {
     pub fn update_delay(&mut self, client: &Option<Client>) {
         debug!("Getting Task Stats for {}", self.pid);
         if let Some(c) = client {
-            let stats_result = c.pid_stats(self.pid as u32);
+            let stats_result = c.pid_stats(self.pid);
             match stats_result {
                 Ok(s) => {
                     self.prev_io_delay = self.io_delay;
