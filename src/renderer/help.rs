@@ -28,11 +28,12 @@ pub fn render_help(
         ["<TAB>", "    Changes highlighted section\n"],
         ["e    ", "    Expands highlighted section\n"],
         ["m    ", "    Shrinks highlighted section\n"],
-        ["F1   ", "    Show Section Selection Menu\n"],
+        ["i, F1", "    Show section selection menu\n"],
+        ["a    ", "    Switch file systems between activity/usage\n"],
         ["-    ", "    Zoom chart out\n"],
         ["+    ", "    Zoom chart in\n"],
         ["←    ", "    Move back in time\n"],
-        ["→    ", "    Move forward In time\n"],
+        ["→    ", "    Move forward in time\n"],
         ["`    ", "    Reset charts to current\n"],
     ];
 
@@ -80,7 +81,7 @@ pub fn render_help(
     let not_recording_reason = match history_recording {
         HistoryRecording::On => None,
         HistoryRecording::UserDisabled => {
-            Some("because zenith was started with the `--disable_history` flag\n")
+            Some("because zenith was started with the `--disable-history` flag\n")
         }
         HistoryRecording::OtherInstancePrevents => {
             Some("because another zenith instance was already running\n")
