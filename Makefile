@@ -1,4 +1,4 @@
-.PHONY: platform all base nvidia clean install install-base install-nvidia install-both install-desktop uninstall linux-static install-static
+.PHONY: platform all base nvidia clean install install-base install-nvidia install-both install-desktop uninstall linux-static-init linux-static install-static
 
 DESTDIR =
 PREFIX = /usr/local
@@ -6,6 +6,7 @@ CARGO_TARGET =
 TARGET_TYPE = dynamic
 CCFLAGS =
 TARGET_BUILDDIR = release
+CARGO_BUILD = CARGO_PROFILE_RELEASE_STRIP=true cargo build --release --locked
 UNAME := $(shell uname)
 
 ifeq ($(UNAME), Linux)
@@ -14,8 +15,9 @@ else
   BUILD_NVIDIA = false
 endif
 
-STATIC_TARGET = x86_64-unknown-linux-musl
-CC_STATIC_TARGET = x86_64_unknown_linux_musl
+STATIC_ARCH := $(shell uname -m)
+STATIC_TARGET = $(STATIC_ARCH)-unknown-linux-musl
+CC_STATIC_TARGET = $(STATIC_ARCH)_unknown_linux_musl
 STATIC_DIR = build/static-bundle
 STATIC_EXEC_DIR = $(STATIC_DIR)/zenith-exec
 
@@ -27,22 +29,23 @@ platform:
 	  $(MAKE) base; \
 	fi
 
+# Target-specific variables (see linux-static) are not inherited by a sub-make,
+# so pass them on explicitly.
 all: base
 	@if [ $(BUILD_NVIDIA) = true ] && sh assets/zenith-libnvidia-detect.sh; then \
-	  $(MAKE) clean nvidia; \
+	  $(MAKE) nvidia CARGO_TARGET="$(CARGO_TARGET)" TARGET_TYPE="$(TARGET_TYPE)" \
+	    CCFLAGS="$(CCFLAGS)" TARGET_BUILDDIR="$(TARGET_BUILDDIR)"; \
 	fi
 
 base:
-	$(CCFLAGS) RUSTFLAGS="-C link-arg=-s" cargo build --release $(CARGO_TARGET)
+	$(CCFLAGS) $(CARGO_BUILD) $(CARGO_TARGET)
 	mkdir -p build/$(TARGET_TYPE)
 	rm -f build/$(TARGET_TYPE)/zenith.base
 	install -m 755 target/$(TARGET_BUILDDIR)/zenith build/$(TARGET_TYPE)/zenith.base
 
+# The NVIDIA library is loaded at runtime, so it isn't needed for linking.
 nvidia:
-	@for path in `echo $$LD_LIBRARY_PATH | sed 's/:/ /g'`; do \
-	  libpaths="$$libpaths -L$$path"; \
-	done
-	$(CCFLAGS) RUSTFLAGS="$$libpaths -C link-arg=-s" cargo build --release $(CARGO_TARGET) --features nvidia
+	$(CCFLAGS) $(CARGO_BUILD) $(CARGO_TARGET) --features nvidia
 	mkdir -p build/$(TARGET_TYPE)
 	rm -f build/$(TARGET_TYPE)/zenith.nvidia
 	install -m 755 target/$(TARGET_BUILDDIR)/zenith build/$(TARGET_TYPE)/zenith.nvidia
@@ -50,7 +53,7 @@ nvidia:
 clean:
 	cargo clean
 	rm -rf build
-	rm -f zenith.$(STATIC_TARGET).tgz*
+	rm -f zenith.*-unknown-linux-musl.tgz*
 
 install:
 	mkdir -p "$(DESTDIR)$(PREFIX)/bin"
@@ -94,7 +97,7 @@ install-desktop:
 uninstall:
 	rm -rf "$(DESTDIR)$(PREFIX)/lib/zenith" "$(DESTDIR)$(PREFIX)/bin/zenith"
 	rm -f "$(DESTDIR)$(PREFIX)/share/pixmaps/zenith.png" "$(DESTDIR)$(PREFIX)/share/applications/zenith.desktop"
-	@rmdir "$(DESTDIR)$(PREFIX)/bin" "$(DESTDIR)$(PREFIX)/lib" "$(DESTDIR)$(PREFIX)/share/applications" "$(DESTDIR)$(PREFIX)/share/pixmaps" "$(DESTDIR)$(PREFIX)/share" 2>/dev/null || /bin/true
+	@rmdir "$(DESTDIR)$(PREFIX)/bin" "$(DESTDIR)$(PREFIX)/lib" "$(DESTDIR)$(PREFIX)/share/applications" "$(DESTDIR)$(PREFIX)/share/pixmaps" "$(DESTDIR)$(PREFIX)/share" 2>/dev/null || true
 
 linux-static-init:
 	rustup target add $(STATIC_TARGET)
@@ -106,6 +109,7 @@ linux-static: TARGET_BUILDDIR = $(STATIC_TARGET)/release
 # NVIDIA driver does not ship with static libraries
 linux-static: BUILD_NVIDIA = false
 linux-static: linux-static-init all
+	rm -rf $(STATIC_DIR)
 	mkdir -p $(STATIC_DIR)
 	@if [ -x build/$(TARGET_TYPE)/zenith.nvidia ]; then \
 	  mkdir -p $(STATIC_EXEC_DIR)/base $(STATIC_EXEC_DIR)/nvidia; \
