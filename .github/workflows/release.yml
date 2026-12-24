@@ -84,18 +84,47 @@ jobs:
             "${{matrix.platform.args}}"
           strip: ${{ matrix.platform.strip }}
           use-rust-cache: false
-      - name: Publish
-        uses: houseabsolute/actions-rust-release@v0.0.9
+      # Only packages the binary and saves it as an artifact of this run. The
+      # publish job below creates the release.
+      - name: Package
+        uses: houseabsolute/actions-rust-release@v1.0.1
         with:
           executable-name: zenith
-          release-tag-prefix: 0
           changes-file: ~
-          action-gh-release-parameters: "{\"draft\": true}"
           target: ${{ matrix.platform.target }}
         if: ${{ matrix.platform.command != 'deb' }}
+      - name: Generate deb checksum
+        shell: bash
+        run: |
+          cd target/debian
+          for deb in *.deb; do
+            sha256sum "$deb" > "$deb.sha256"
+          done
+        if: ${{ matrix.platform.command == 'deb' }}
       - name: Upload Deb file
         uses: actions/upload-artifact@v4.6.2
         with:
           name: zenith-deb-${{ matrix.platform.target }}.deb
-          path: target/debian/
+          path: target/debian/*.deb*
+          if-no-files-found: error
         if: ${{ matrix.platform.command == 'deb' }}
+
+  # Runs once every build has succeeded, so a release always has all its files.
+  # It is created as a draft, to be reviewed and published by hand.
+  publish:
+    name: Create draft release
+    needs: release
+    if: ${{ github.ref_type == 'tag' }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4.4.0
+      - name: Create draft release
+        uses: houseabsolute/actions-rust-release/publish@v1.0.1
+        with:
+          artifact-regex: '\Azenith.*\.(tar\.gz|deb)\Z'
+          changes-file: ""
+          draft: true
