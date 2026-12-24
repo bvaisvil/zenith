@@ -113,7 +113,7 @@ cargo install --features nvidia --git https://github.com/bvaisvil/zenith.git
 
 ### Prerequisites
 
-Building requires rust version >= 1.40 and libclang development packages.
+Building requires rust version >= 1.88 and libclang development packages.
 
 #### Rust:
 Install from your preferred package manager or preferrably use [rustup.rs](https://rustup.rs/)
@@ -124,7 +124,7 @@ Install from your preferred package manager or preferrably use [rustup.rs](https
 - CentOS/RHL/Fedora
 `sudo [yum/dnf] install clang`
 
-Zenith builds under rustc version >= 1.40.0.
+Zenith builds under rustc version >= 1.88.0.
 
 ```
 cd zenith
