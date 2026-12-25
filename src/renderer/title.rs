@@ -163,10 +163,7 @@ pub fn render_top_title_bar(
             format!(" {:}", app.hostname),
             default_style.add_modifier(Modifier::BOLD),
         ),
-        Span::styled(
-            format!(" [{:} {:}]", app.osname, app.release),
-            default_style,
-        ),
+        Span::styled(format!(" [{:}]", app.os_version), default_style),
         Span::styled(uptime, default_style),
         Span::styled(battery_start, default_style),
         battery_widets.0,

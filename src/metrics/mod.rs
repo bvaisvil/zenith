@@ -19,7 +19,6 @@ use crate::metrics::zprocess::ZProcess;
 use crate::util::percent_of;
 
 use futures::StreamExt;
-use heim::host;
 use heim::net;
 use heim::net::Address;
 use std::collections::{HashMap, HashSet};
@@ -222,6 +221,18 @@ impl Top {
     }
 }
 
+fn os_label() -> String {
+    let name = if cfg!(target_os = "macos") {
+        "macOS".to_owned()
+    } else {
+        System::name().unwrap_or_else(|| "Linux".to_owned())
+    };
+    match System::os_version() {
+        Some(version) => format!("{name} {version}"),
+        None => name,
+    }
+}
+
 #[allow(dead_code)]
 pub struct CPUTimeApp {
     pub histogram_map: HistogramMap,
@@ -249,9 +260,7 @@ pub struct CPUTimeApp {
     pub threads_total: usize,
     pub psortby: ProcessTableSortBy,
     pub psortorder: ProcessTableSortOrder,
-    pub osname: String,
-    pub release: String,
-    pub version: String,
+    pub os_version: String,
     pub arch: String,
     pub hostname: String,
     pub network_interfaces: Vec<NetworkInterface>,
@@ -340,9 +349,7 @@ impl CPUTimeApp {
             disk_write: 0,
             psortby: ProcessTableSortBy::Cpu,
             psortorder: ProcessTableSortOrder::Descending,
-            osname: String::from(""),
-            release: String::from(""),
-            version: String::from(""),
+            os_version: String::from(""),
             arch: String::from(""),
             hostname: String::from(""),
             network_interfaces: vec![],
@@ -381,24 +388,11 @@ impl CPUTimeApp {
         s
     }
 
-    async fn get_platform(&mut self) {
+    fn get_platform(&mut self) {
         debug!("Updating Platform");
-        match host::platform().await {
-            Ok(p) => {
-                self.osname = p.system().to_owned();
-                self.arch = p.architecture().as_str().to_owned();
-                self.hostname = p.hostname().to_owned();
-                self.version = p.version().to_owned();
-                self.release = p.release().to_owned();
-            }
-            Err(_) => {
-                self.osname = String::from("unknown");
-                self.arch = String::from("unknown");
-                self.hostname = String::from("unknown");
-                self.version = String::from("unknown");
-                self.release = String::from("unknown");
-            }
-        };
+        self.arch = System::cpu_arch();
+        self.hostname = System::host_name().unwrap_or_else(|| "unknown".to_owned());
+        self.os_version = os_label();
     }
 
     fn get_uptime(&mut self) {
@@ -844,7 +838,7 @@ impl CPUTimeApp {
         self.update_process_list(keep_order);
         self.update_frequency();
         self.update_disk().await;
-        self.get_platform().await;
+        self.get_platform();
         self.get_nics().await;
         self.get_batteries();
         self.get_uptime();
