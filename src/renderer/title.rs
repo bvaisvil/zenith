@@ -164,7 +164,7 @@ pub fn render_top_title_bar(
             default_style.add_modifier(Modifier::BOLD),
         ),
         Span::styled(
-            format!(" [{:} {:}]", app.osname, app.release),
+            format!(" [{:} {:}]", app.os_version, app.arch),
             default_style,
         ),
         Span::styled(uptime, default_style),

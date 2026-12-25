@@ -7,6 +7,18 @@ Dates are the GitHub release dates.
 
 ## [Unreleased]
 
+### Changed
+
+- The title bar shows the OS or distribution name and version, such as `macOS 15.6.1` or `Ubuntu 24.04`, instead of the kernel name and version.
+- CPU architecture has also been added to the title bar.
+- Uptime on macOS includes time spent asleep, matching the `uptime` command.
+- Host information, uptime, CPU frequency and the check for another running copy of Zenith use `sysinfo` instead of `heim`.
+
+### Fixed
+
+- The CPU title showed 0 MHz on Apple Silicon. It now shows the maximum frequency of the performance cores.
+- On Linux, the CPU frequency is averaged over all cores, not just the first ten.
+
 ## [0.15.2] - 2026-12-24
 
 ### Changed

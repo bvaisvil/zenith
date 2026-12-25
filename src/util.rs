@@ -13,6 +13,7 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
+use sysinfo::{Pid, ProcessesToUpdate, System};
 
 pub enum Event<I> {
     Input(I),
@@ -160,9 +161,12 @@ async fn is_zenith_running(path: &Path) -> bool {
 
 async fn name_of_process_for_pidfile(path: &Path) -> Option<String> {
     let data = std::fs::read_to_string(path).ok()?;
-    let pid: i32 = data.parse().ok()?;
-    let process = heim::process::get(pid).await.ok()?;
-    process.name().await.ok()
+    let pid = Pid::from_u32(data.parse().ok()?);
+
+    let mut system = System::new();
+    system.refresh_processes(ProcessesToUpdate::Some(&[pid]), true);
+    let process = system.process(pid)?;
+    Some(process.name().to_string_lossy().into_owned())
 }
 
 pub fn percent_of(numerator: u64, denominator: u64) -> f32 {
