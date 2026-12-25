@@ -13,6 +13,7 @@ Dates are the GitHub release dates.
 - CPU architecture has also been added to the title bar.
 - Uptime on macOS includes time spent asleep, matching the `uptime` command.
 - Host information, uptime, CPU frequency and the check for another running copy of Zenith use `sysinfo` instead of `heim`.
+- Signals are now sent with libc not heim
 
 ### Fixed
 
