@@ -818,28 +818,16 @@ impl TerminalRenderer<'_> {
                 self.process_message = None;
             }
             Key::Char('s') => {
-                self.process_message = match &self.app.selected_process {
-                    Some(p) => Some(p.suspend()),
-                    None => None,
-                };
+                self.process_message = self.app.selected_process.as_ref().map(|p| p.suspend());
             }
             Key::Char('r') => {
-                self.process_message = match &self.app.selected_process {
-                    Some(p) => Some(p.resume()),
-                    None => None,
-                };
+                self.process_message = self.app.selected_process.as_ref().map(|p| p.resume());
             }
             Key::Char('k') => {
-                self.process_message = match &self.app.selected_process {
-                    Some(p) => Some(p.kill()),
-                    None => None,
-                };
+                self.process_message = self.app.selected_process.as_ref().map(|p| p.kill());
             }
             Key::Char('t') => {
-                self.process_message = match &self.app.selected_process {
-                    Some(p) => Some(p.terminate()),
-                    None => None,
-                };
+                self.process_message = self.app.selected_process.as_ref().map(|p| p.terminate());
             }
             Key::Char('n') => {
                 self.process_message = self.app.selected_process.as_mut().map(|p| p.nice());
