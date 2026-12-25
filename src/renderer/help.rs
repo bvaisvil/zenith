@@ -84,7 +84,7 @@ pub fn render_help(
             Some("because zenith was started with the `--disable-history` flag\n")
         }
         HistoryRecording::OtherInstancePrevents => {
-            Some("because another zenith instance was already running\n")
+            Some("because .zenith.lock is locked, is another zenith instance running?\n")
         }
     };
 
