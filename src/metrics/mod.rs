@@ -22,7 +22,6 @@ use futures::StreamExt;
 use heim::host;
 use heim::net;
 use heim::net::Address;
-use heim::units::frequency::megahertz;
 use std::collections::{HashMap, HashSet};
 use std::time::{Duration, SystemTime};
 
@@ -628,11 +627,10 @@ impl CPUTimeApp {
         });
     }
 
-    async fn update_frequency(&mut self) {
-        debug!("Updating Frequency");
-        let f = heim::cpu::frequency().await;
-        if let Ok(f) = f {
-            self.frequency = f.current().get::<megahertz>();
+    fn update_frequency(&mut self) {
+        let cpus = self.system.cpus();
+        if !cpus.is_empty() {
+            self.frequency = cpus.iter().map(|c| c.frequency()).sum::<u64>() / cpus.len() as u64;
         }
     }
 
@@ -844,7 +842,7 @@ impl CPUTimeApp {
 
         self.update_networks().await;
         self.update_process_list(keep_order);
-        self.update_frequency().await;
+        self.update_frequency();
         self.update_disk().await;
         self.get_platform().await;
         self.get_nics().await;
