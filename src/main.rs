@@ -203,9 +203,6 @@ fn start_zenith(
         panic_hook(info);
     }));
 
-    // get pid before runtime start, so we always get the main pid and not the tid of a thread
-    let main_pid = std::process::id();
-
     let run = || async {
         //check lock
         let (db, lock) = if use_history {
@@ -226,12 +223,11 @@ fn start_zenith(
             debug!("Creating Lock");
 
             let lock_path = db_path.join(".zenith.lock");
-            match util::Lockfile::new(main_pid, &lock_path).await {
+            match util::Lockfile::new(&lock_path) {
                 Some(f) => (Some(db_path.to_owned()), Some(f)), // keeps the lock handle alive
                 None => {
                     warn!(
-                        "{:} exists and history recording is on. Is another copy of zenith \
-                            open? If not remove the path and open zenith again.",
+                        "Couldn't lock {}, so history won't be saved. Is another copy of zenith open?",
                         lock_path.display()
                     );
                     (None, None)
