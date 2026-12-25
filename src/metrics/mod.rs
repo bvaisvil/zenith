@@ -23,7 +23,6 @@ use heim::host;
 use heim::net;
 use heim::net::Address;
 use heim::units::frequency::megahertz;
-use heim::units::time;
 use std::collections::{HashMap, HashSet};
 use std::time::{Duration, SystemTime};
 
@@ -403,10 +402,8 @@ impl CPUTimeApp {
         };
     }
 
-    async fn get_uptime(&mut self) {
-        if let Ok(u) = host::uptime().await {
-            self.uptime = Duration::from_secs_f64(u.get::<time::second>());
-        }
+    fn get_uptime(&mut self) {
+        self.uptime = Duration::from_secs(System::uptime());
     }
 
     fn get_batteries(&mut self) {
@@ -852,7 +849,7 @@ impl CPUTimeApp {
         self.get_platform().await;
         self.get_nics().await;
         self.get_batteries();
-        self.get_uptime().await;
+        self.get_uptime();
         self.update_gfx_devices();
         self.update_gpu_utilization();
         debug!("Updated Metrics for {} processes.", self.processes.len());
