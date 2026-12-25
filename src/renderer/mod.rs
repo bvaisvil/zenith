@@ -819,25 +819,25 @@ impl TerminalRenderer<'_> {
             }
             Key::Char('s') => {
                 self.process_message = match &self.app.selected_process {
-                    Some(p) => Some(p.suspend().await),
+                    Some(p) => Some(p.suspend()),
                     None => None,
                 };
             }
             Key::Char('r') => {
                 self.process_message = match &self.app.selected_process {
-                    Some(p) => Some(p.resume().await),
+                    Some(p) => Some(p.resume()),
                     None => None,
                 };
             }
             Key::Char('k') => {
                 self.process_message = match &self.app.selected_process {
-                    Some(p) => Some(p.kill().await),
+                    Some(p) => Some(p.kill()),
                     None => None,
                 };
             }
             Key::Char('t') => {
                 self.process_message = match &self.app.selected_process {
-                    Some(p) => Some(p.terminate().await),
+                    Some(p) => Some(p.terminate()),
                     None => None,
                 };
             }
