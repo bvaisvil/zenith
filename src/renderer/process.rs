@@ -290,15 +290,21 @@ pub fn render_process(
         .constraints([Constraint::Length(2), Constraint::Min(1)].as_ref())
         .split(layout);
 
-    let title = format!("(b)ack (n)ice (p)riority 0 (s)uspend (r)esume (k)ill [SIGKILL] (t)erminate [SIGTERM] {:} {: >width$}",
-                        process_message.as_ref().unwrap_or(&String::from("")), "", width = layout.width as usize);
+    let bar_style = Style::default().bg(Color::DarkGray).fg(Color::White);
+    let title = Line::from(vec![
+        Span::styled(
+            "(b)ack (n)ice (p)riority 0 (s)uspend (r)esume (k)ill [SIGKILL] (t)erminate [SIGTERM] ",
+            bar_style,
+        ),
+        Span::styled(
+            process_message.as_deref().unwrap_or_default(),
+            bar_style.fg(Color::Red).add_modifier(Modifier::UNDERLINED),
+        ),
+        // fill the rest of the bar with the background color
+        Span::styled(" ".repeat(layout.width as usize), bar_style),
+    ]);
 
-    Block::default()
-        .title(Span::styled(
-            title,
-            Style::default().bg(Color::DarkGray).fg(Color::White),
-        ))
-        .render(f, v_sections[0]);
+    Block::default().title(title).render(f, v_sections[0]);
 
     //Block::default().borders(Borders::LEFT).render(f, h_sections[1]);
 

@@ -47,9 +47,6 @@ N/A
 
 ## Checklist
 
-- [ ] `cargo clippy` passes with no new warnings
-- [ ] `cargo test` passes
-- [ ] `cargo fmt` applied
 - [ ] No new `unwrap()`/`expect()` without justification in a comment
 - [ ] non-obvious logic have doc comments
-- [ ] CHANGELOG updated (if user-facing change)
+- [ ] CHANGELOG updated

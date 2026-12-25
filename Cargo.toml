@@ -26,7 +26,6 @@ num-traits = "0.2"
 heim = { git = "https://github.com/bvaisvil/heim.git", branch = "zenith_changes", features = [
     "disk",
     "net",
-    "process",
 ] }
 futures = "0.3.31"
 gumdrop = { version = "~0.8.1", features = ["default_expr"] }

@@ -3,12 +3,12 @@
  */
 
 use crate::metrics::ProcessTableSortBy;
-use heim::process;
-use heim::process::ProcessError;
 
 #[cfg(target_os = "macos")]
-use libc::{c_int, c_void, pid_t};
-use libc::{getpriority, id_t, setpriority};
+use libc::c_void;
+use libc::{
+    c_int, getpriority, id_t, kill, pid_t, setpriority, SIGCONT, SIGKILL, SIGSTOP, SIGTERM,
+};
 
 #[cfg(target_os = "linux")]
 use linux_taskstats::Client;
@@ -26,26 +26,6 @@ use sysinfo::ProcessStatus;
 use chrono::prelude::DateTime;
 use chrono::Duration as CDuration;
 use chrono::Local;
-
-macro_rules! convert_result_to_string {
-    ($x:expr) => {
-        match $x {
-            Ok(_r) => String::from("Signal Sent."),
-            Err(e) => convert_error_to_string!(e),
-        }
-    };
-}
-
-macro_rules! convert_error_to_string {
-    ($x:expr) => {
-        match $x {
-            ProcessError::NoSuchProcess { .. } => String::from("No Such Process"),
-            ProcessError::ZombieProcess { .. } => String::from("Zombie Process"),
-            ProcessError::AccessDenied { .. } => String::from("Access Denied"),
-            _ => String::from("Unknown error"),
-        }
-    };
-}
 
 #[cfg(target_os = "macos")]
 const PROC_PIDTASKINFO: c_int = 4;
@@ -260,48 +240,38 @@ impl ZProcess {
         (self.write_bytes - self.prev_write_bytes) as f64 / tick_rate.as_secs_f64()
     }
 
-    pub async fn suspend(&self) -> String {
+    fn send_signal(&self, signal: c_int) -> String {
         let pid_i32: i32 = match self.pid.try_into() {
             Ok(val) => val,
             Err(_) => return "PID value too large to convert to i32".to_string(),
         };
-        match process::get(pid_i32).await {
-            Ok(p) => convert_result_to_string!(p.suspend().await),
-            Err(e) => convert_error_to_string!(e),
+
+        if unsafe { kill(pid_i32 as pid_t, signal) } == 0 {
+            return format!("Signal {:} Sent.", signal);
+        }
+
+        let err = std::io::Error::last_os_error();
+        match err.raw_os_error() {
+            Some(libc::ESRCH) => String::from("No Such Process"),
+            Some(libc::EPERM) => String::from("Access Denied"),
+            _ => format!("Couldn't send signal: {err}"),
         }
     }
 
-    pub async fn resume(&self) -> String {
-        let pid_i32: i32 = match self.pid.try_into() {
-            Ok(val) => val,
-            Err(_) => return "PID value too large to convert to i32".to_string(),
-        };
-        match process::get(pid_i32).await {
-            Ok(p) => convert_result_to_string!(p.resume().await),
-            Err(e) => convert_error_to_string!(e),
-        }
+    pub fn suspend(&self) -> String {
+        self.send_signal(SIGSTOP)
     }
 
-    pub async fn kill(&self) -> String {
-        let pid_i32: i32 = match self.pid.try_into() {
-            Ok(val) => val,
-            Err(_) => return "PID value too large to convert to i32".to_string(),
-        };
-        match process::get(pid_i32).await {
-            Ok(p) => convert_result_to_string!(p.kill().await),
-            Err(e) => convert_error_to_string!(e),
-        }
+    pub fn resume(&self) -> String {
+        self.send_signal(SIGCONT)
     }
 
-    pub async fn terminate(&self) -> String {
-        let pid_i32: i32 = match self.pid.try_into() {
-            Ok(val) => val,
-            Err(_) => return "PID value too large to convert to i32".to_string(),
-        };
-        match process::get(pid_i32).await {
-            Ok(p) => convert_result_to_string!(p.terminate().await),
-            Err(e) => convert_error_to_string!(e),
-        }
+    pub fn kill(&self) -> String {
+        self.send_signal(SIGKILL)
+    }
+
+    pub fn terminate(&self) -> String {
+        self.send_signal(SIGTERM)
     }
 
     pub fn nice(&mut self) -> String {
