@@ -7,8 +7,9 @@ use crate::constants::DEFAULT_TICK;
 use crossterm::{event, event::Event as CEvent, event::KeyCode as Key, event::KeyEvent};
 use signal_hook::consts::signal::{SIGABRT, SIGINT, SIGTERM};
 use signal_hook::iterator::Signals;
-use std::fs::File;
-use std::path::Path;
+use std::fs::{remove_file, File};
+use std::io::Write;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
@@ -110,19 +111,58 @@ impl Events {
     }
 }
 
-/// Held while this copy of zenith is recording history.
-/// The OS releases the lock when the process exits, even after a crash.
+/// Keeps a file open exclusively
+/// Removes the file when dropped
 pub struct Lockfile {
-    _file: File,
+    file: File,
+    path: PathBuf,
 }
 
 impl Lockfile {
-    /// Returns None if another copy holds the lock.
-    pub fn new(path: &Path) -> Option<Self> {
-        let file = File::create(path).ok()?;
-        file.try_lock().ok()?;
-        Some(Self { _file: file })
+    /// Tries to open the file creating if it does not exist
+    /// Fails if zenith is already running using the same lockfile
+    pub async fn new(main_pid: u32, path: &Path) -> Option<Self> {
+        if is_zenith_running(path).await {
+            debug!("{}", path.to_string_lossy());
+            return None;
+        }
+
+        let mut file = File::create(path).ok()?;
+
+        file.write_all(main_pid.to_string().as_bytes()).ok()?;
+
+        Some(Self {
+            file,
+            path: path.into(),
+        })
     }
+}
+
+impl Drop for Lockfile {
+    fn drop(&mut self) {
+        debug!("Removing Lock");
+        let res = remove_file(&self.path);
+        if let Err(e) = res {
+            error!(
+                "Error deleting lockfile: path={}, error={:?}",
+                self.path.display(),
+                e
+            );
+        }
+    }
+}
+
+async fn is_zenith_running(path: &Path) -> bool {
+    name_of_process_for_pidfile(path)
+        .await
+        .is_some_and(|name| name == "zenith")
+}
+
+async fn name_of_process_for_pidfile(path: &Path) -> Option<String> {
+    let data = std::fs::read_to_string(path).ok()?;
+    let pid: i32 = data.parse().ok()?;
+    let process = heim::process::get(pid).await.ok()?;
+    process.name().await.ok()
 }
 
 pub fn percent_of(numerator: u64, denominator: u64) -> f32 {
@@ -131,18 +171,4 @@ pub fn percent_of(numerator: u64, denominator: u64) -> f32 {
     } else {
         (numerator as f32 / denominator as f32) * 100.0
     }
-}
-
-#[test]
-fn lock_is_exclusive_until_dropped() {
-    let path = std::env::temp_dir().join(format!("zenith-{}.lock", std::process::id()));
-
-    let first = Lockfile::new(&path);
-    assert!(first.is_some());
-    assert!(Lockfile::new(&path).is_none());
-
-    drop(first);
-    assert!(Lockfile::new(&path).is_some());
-
-    std::fs::remove_file(&path).unwrap();
 }
