@@ -954,15 +954,10 @@ version = "0.1.0-rc.1"
 source = "git+https://github.com/bvaisvil/heim.git?branch=zenith_changes#f8a384aceff44e1da490bddaf615ca3272256ede"
 dependencies = [
  "heim-common",
- "heim-cpu",
  "heim-disk",
- "heim-host",
- "heim-memory",
  "heim-net",
  "heim-process",
  "heim-runtime",
- "heim-sensors",
- "heim-virt",
 ]
 
 [[package]]
@@ -1035,20 +1030,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "heim-memory"
-version = "0.1.0-rc.1"
-source = "git+https://github.com/bvaisvil/heim.git?branch=zenith_changes#f8a384aceff44e1da490bddaf615ca3272256ede"
-dependencies = [
- "cfg-if",
- "heim-common",
- "heim-runtime",
- "lazy_static",
- "libc",
- "mach",
- "winapi",
-]
-
-[[package]]
 name = "heim-net"
 version = "0.1.0-rc.1"
 source = "git+https://github.com/bvaisvil/heim.git?branch=zenith_changes#f8a384aceff44e1da490bddaf615ca3272256ede"
@@ -1097,28 +1078,6 @@ dependencies = [
  "futures-timer",
  "once_cell",
  "smol",
-]
-
-[[package]]
-name = "heim-sensors"
-version = "0.1.0-rc.1"
-source = "git+https://github.com/bvaisvil/heim.git?branch=zenith_changes#f8a384aceff44e1da490bddaf615ca3272256ede"
-dependencies = [
- "cfg-if",
- "heim-common",
- "heim-runtime",
-]
-
-[[package]]
-name = "heim-virt"
-version = "0.1.0-rc.1"
-source = "git+https://github.com/bvaisvil/heim.git?branch=zenith_changes#f8a384aceff44e1da490bddaf615ca3272256ede"
-dependencies = [
- "cfg-if",
- "futures",
- "heim-common",
- "heim-runtime",
- "raw-cpuid",
 ]
 
 [[package]]
@@ -2005,15 +1964,6 @@ dependencies = [
  "time",
  "unicode-segmentation",
  "unicode-width",
-]
-
-[[package]]
-name = "raw-cpuid"
-version = "9.1.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1733f6f80c9c24268736a501cd00d41a9849b4faa7a9f9334c096e5d10553206"
-dependencies = [
- "bitflags 1.3.2",
 ]
 
 [[package]]
