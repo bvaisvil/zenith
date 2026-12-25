@@ -247,7 +247,7 @@ impl ZProcess {
         };
 
         if unsafe { kill(pid_i32 as pid_t, signal) } == 0 {
-            return String::from(format!("Signal {:} Sent.", signal));
+            return format!("Signal {:} Sent.", signal);
         }
 
         let err = std::io::Error::last_os_error();
