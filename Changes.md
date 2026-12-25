@@ -12,8 +12,7 @@ Dates are the GitHub release dates.
 - The title bar shows the OS or distribution name and version, such as `macOS 15.6.1` or `Ubuntu 24.04`, instead of the kernel name and version.
 - CPU architecture has also been added to the title bar.
 - Uptime on macOS includes time spent asleep, matching the `uptime` command.
-- Zenith locks `.zenith.lock` while it records history, instead of storing its process ID there. The file now stays in place after Zenith exits, and never needs to be removed by hand.
-- Host information, uptime and CPU frequency come from `sysinfo` instead of `heim`.
+- Host information, uptime, CPU frequency and the check for another running copy of Zenith use `sysinfo` instead of `heim`.
 
 ### Fixed
 
