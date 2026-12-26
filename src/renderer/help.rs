@@ -49,6 +49,7 @@ pub fn render_help(
         [",     ", "    Cycle columns left\n"],
         [".     ", "    Cycle columns right\n"],
         ["p     ", "    Toggle paths on/off\n"],
+        ["H     ", "    Toggle threads on/off\n"],
         ["/     ", "    Toggle filter mode\n"],
         ["<ESC> ", "    Leave filter mode\n"],
     ];

@@ -7,6 +7,10 @@ Dates are the GitHub release dates.
 
 ## [Unreleased]
 
+### Added
+
+- `H` shows or hides the threads of each process in the process table. On Linux the table listed every userland thread as a row of its own; these are now hidden by default, as in `top`.
+
 ### Changed
 
 - The title bar shows the OS or distribution name and version, such as `macOS 15.6.1` or `Ubuntu 24.04`, instead of the kernel name and version.
@@ -19,6 +23,7 @@ Dates are the GitHub release dates.
 
 - The CPU title showed 0 MHz on Apple Silicon. It now shows the maximum frequency of the performance cores.
 - On Linux, the CPU frequency is averaged over all cores, not just the first ten.
+- On Linux, the thread total counted each process's threads again for every thread row.
 
 ## [0.15.2] - 2026-12-24
 
