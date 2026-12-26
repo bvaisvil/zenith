@@ -258,6 +258,8 @@ pub struct CPUTimeApp {
     pub top_pids: Top,
     pub frequency: u64,
     pub threads_total: usize,
+    /// Show the userland threads of processes in the process table.
+    pub show_threads: bool,
     pub psortby: ProcessTableSortBy,
     pub psortorder: ProcessTableSortOrder,
     pub os_version: String,
@@ -345,6 +347,7 @@ impl CPUTimeApp {
             cum_cpu_process: None,
             frequency: 0,
             threads_total: 0,
+            show_threads: false,
             disk_read: 0,
             disk_write: 0,
             psortby: ProcessTableSortBy::Cpu,
@@ -491,6 +494,7 @@ impl CPUTimeApp {
         };
 
         self.threads_total = 0;
+        let show_threads = self.show_threads;
 
         for (pid, process) in process_list {
             if let Some(zp) = self.process_map.get_mut(&pid.as_u32()) {
@@ -502,7 +506,10 @@ impl CPUTimeApp {
                     zp.cum_cpu_usage += zp.cpu_usage as f64;
                     zp.status = process.status();
                     zp.virtual_memory = process.virtual_memory();
-                    self.threads_total += zp.threads_total as usize;
+                    // a thread reports the thread count of its whole process
+                    if !zp.is_thread {
+                        self.threads_total += zp.threads_total as usize;
+                    }
                     zp.prev_read_bytes = zp.read_bytes;
                     zp.prev_write_bytes = zp.write_bytes;
                     zp.read_bytes = disk_usage.total_read_bytes;
@@ -523,7 +530,9 @@ impl CPUTimeApp {
                     zp.peak_gpu_usage = zp.peak_gpu_usage.max(zp.gpu_usage);
                     zp.peak_fb_utilization = zp.peak_fb_utilization.max(zp.fb_utilization);
 
-                    top.update(zp, &self.histogram_map.tick);
+                    if show_threads || !zp.is_thread {
+                        top.update(zp, &self.histogram_map.tick);
+                    }
                 } else {
                     let uid = process.user_id().map(|uid| **uid).unwrap_or(0);
                     let user_name = self
@@ -532,9 +541,13 @@ impl CPUTimeApp {
                         .map(|user| user.name().to_string_lossy().to_string())
                         .unwrap_or(format!("{:}", uid));
                     let zprocess = ZProcess::from_user_and_process(user_name, process);
-                    self.threads_total += zprocess.threads_total as usize;
+                    if !zprocess.is_thread {
+                        self.threads_total += zprocess.threads_total as usize;
+                    }
 
-                    top.update(zp, &self.histogram_map.tick);
+                    if show_threads || !zprocess.is_thread {
+                        top.update(zp, &self.histogram_map.tick);
+                    }
 
                     self.process_map.insert(zprocess.pid, zprocess);
                 }
@@ -550,19 +563,30 @@ impl CPUTimeApp {
                 #[cfg(target_os = "linux")]
                 zprocess.update_delay(client);
 
-                self.threads_total += zprocess.threads_total as usize;
+                if !zprocess.is_thread {
+                    self.threads_total += zprocess.threads_total as usize;
+                }
 
-                top.update(&zprocess, &self.histogram_map.tick);
+                if show_threads || !zprocess.is_thread {
+                    top.update(&zprocess, &self.histogram_map.tick);
+                }
 
                 self.process_map.insert(zprocess.pid, zprocess);
             }
             current_pids.insert(pid.as_u32());
         }
 
+        let process_map = &self.process_map;
+        let shown = |pid: &u32| show_threads || process_map.get(pid).is_some_and(|p| !p.is_thread);
         if keep_order {
-            self.processes.retain(|pid| current_pids.contains(pid));
+            self.processes
+                .retain(|pid| current_pids.contains(pid) && shown(pid));
         } else {
-            self.processes = current_pids.iter().cloned().collect();
+            self.processes = current_pids
+                .iter()
+                .filter(|pid| shown(pid))
+                .cloned()
+                .collect();
         }
 
         // remove pids that are gone
@@ -601,6 +625,18 @@ impl CPUTimeApp {
         if !keep_order {
             self.sort_process_table();
         }
+    }
+
+    /// Shows or hides the userland threads of processes in the process table.
+    pub fn set_show_threads(&mut self, show_threads: bool) {
+        self.show_threads = show_threads;
+        self.processes = self
+            .process_map
+            .values()
+            .filter(|p| show_threads || !p.is_thread)
+            .map(|p| p.pid)
+            .collect();
+        self.sort_process_table();
     }
 
     pub fn sort_process_table(&mut self) {
@@ -853,5 +889,55 @@ impl CPUTimeApp {
 
     pub fn writes_db_store(&self) -> bool {
         self.histogram_map.writes_db_store()
+    }
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod tests {
+    use super::*;
+    use std::sync::mpsc;
+
+    /// Thread id of the calling thread, read from `/proc/thread-self` (`<pid>/task/<tid>`).
+    fn current_tid() -> u32 {
+        let link = fs::read_link("/proc/thread-self").expect("read /proc/thread-self");
+        link.file_name()
+            .and_then(|tid| tid.to_str())
+            .and_then(|tid| tid.parse().ok())
+            .expect("thread id in /proc/thread-self")
+    }
+
+    #[test]
+    fn process_table_hides_threads_unless_shown() {
+        let (tid_tx, tid_rx) = mpsc::channel();
+        let (stop_tx, stop_rx) = mpsc::channel::<()>();
+        let worker = std::thread::spawn(move || {
+            tid_tx.send(current_tid()).expect("send thread id");
+            let _ = stop_rx.recv();
+        });
+        let tid = tid_rx.recv().expect("receive thread id");
+        let pid = std::process::id();
+
+        let mut app = CPUTimeApp::new(Duration::from_secs(1), None);
+        futures::executor::block_on(app.update(false));
+
+        assert!(app.process_map.get(&tid).is_some_and(|p| p.is_thread));
+        assert!(app.process_map.get(&pid).is_some_and(|p| !p.is_thread));
+        assert!(app.processes.contains(&pid));
+        assert!(!app.processes.contains(&tid));
+
+        app.set_show_threads(true);
+        assert!(app.processes.contains(&pid));
+        assert!(app.processes.contains(&tid));
+
+        futures::executor::block_on(app.update(true));
+        assert!(app.processes.contains(&tid));
+
+        app.set_show_threads(false);
+        assert!(!app.processes.contains(&tid));
+        futures::executor::block_on(app.update(false));
+        assert!(!app.processes.contains(&tid));
+
+        stop_tx.send(()).expect("stop worker");
+        worker.join().expect("join worker");
     }
 }
