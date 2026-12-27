@@ -16,16 +16,6 @@ pub struct IoMetrics {
     pub write_bytes: u64,
 }
 
-impl ops::Add for IoMetrics {
-    type Output = IoMetrics;
-    fn add(self, rhs: Self) -> Self {
-        IoMetrics {
-            read_bytes: rhs.read_bytes,
-            write_bytes: rhs.write_bytes,
-        }
-    }
-}
-
 impl ops::AddAssign<IoMetrics> for IoMetrics {
     fn add_assign(&mut self, rhs: IoMetrics) {
         *self = IoMetrics {

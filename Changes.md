@@ -15,6 +15,7 @@ Dates are the GitHub release dates.
 - Host information, uptime, CPU frequency and the check for another running copy of Zenith use `sysinfo` instead of `heim`.
 - Signals are now sent with libc not heim
 - disk I/O now comes from `sysinfo` instead of `heim`
+- Network interfaces info comes from `nix` instead of `heim`
 
 ### Fixed
 
