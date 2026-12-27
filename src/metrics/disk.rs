@@ -359,4 +359,20 @@ mod tests {
         assert_eq!(disk.get_read_bytes_sec(&tick), 100.0);
         assert_eq!(disk.get_write_bytes_sec(&tick), 200.0);
     }
+
+    // Only Linux code uses +=, so without this test a macOS build wouldn't notice it missing
+    #[test]
+    fn test_io_metrics_add_assign() {
+        let mut total = IoMetrics {
+            read_bytes: 1,
+            write_bytes: 2,
+        };
+        total += IoMetrics {
+            read_bytes: 10,
+            write_bytes: 20,
+        };
+
+        assert_eq!(total.read_bytes, 11);
+        assert_eq!(total.write_bytes, 22);
+    }
 }
