@@ -23,9 +23,7 @@ byte-unit = "~5.1.6"
 uzers = "0.12.1"
 num-derive = "0.4.2"
 num-traits = "0.2"
-heim = { git = "https://github.com/bvaisvil/heim.git", branch = "zenith_changes", features = [
-    "net",
-] }
+nix = { version = "0.31", features = ["net"] }
 futures = "0.3.31"
 gumdrop = { version = "~0.8.1", features = ["default_expr"] }
 chrono = "~0.4.39"

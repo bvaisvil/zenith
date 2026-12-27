@@ -546,7 +546,7 @@ impl TerminalRenderer<'_> {
         let keep_order =
             self.app.selected_process.is_some() || self.selection_grace_start.is_some();
 
-        self.app.update(keep_order).await;
+        self.app.update(keep_order);
         self.update_number += 1;
         if self.update_number == self.zoom_factor {
             self.update_number = 0;

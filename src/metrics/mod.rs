@@ -18,9 +18,8 @@ use crate::metrics::zprocess::set_addl_task_info;
 use crate::metrics::zprocess::ZProcess;
 use crate::util::percent_of;
 
-use futures::StreamExt;
-use heim::net;
-use heim::net::Address;
+use nix::ifaddrs::getifaddrs;
+use nix::net::if_::InterfaceFlags;
 use std::collections::{HashMap, HashSet};
 use std::time::{Duration, SystemTime};
 
@@ -130,11 +129,10 @@ impl DiskFreeSpaceExt for Disk {
         percent_of(self.available_space(), self.total_space())
     }
 }
-#[allow(dead_code)]
+
 pub struct NetworkInterface {
     pub name: String,
     pub ip: String,
-    pub dest: String,
 }
 #[allow(dead_code)]
 pub struct Sensor {
@@ -409,55 +407,38 @@ impl CPUTimeApp {
             .collect();
     }
 
-    async fn get_nics(&mut self) {
+    fn get_nics(&mut self) {
         debug!("Updating Network Interfaces");
         self.network_interfaces.clear();
-        let nics = net::nic().await;
-        let nics = match nics {
-            Ok(nics) => nics,
-            Err(_) => {
-                debug!("Couldn't get nic information");
+        let interfaces = match getifaddrs() {
+            Ok(interfaces) => interfaces,
+            Err(e) => {
+                debug!("Couldn't get network interfaces: {e}");
                 return;
             }
         };
-        ::futures::pin_mut!(nics);
-        while let Some(n) = nics.next().await {
-            match n {
-                Ok(n) => {
-                    if !n.is_up() || n.is_loopback() {
-                        continue;
-                    }
-                    if n.name().starts_with("utun")
-                        || n.name().starts_with("awd")
-                        || n.name().starts_with("ham")
-                    {
-                        continue;
-                    }
-                    let ip = match n.address() {
-                        Address::Inet(n) => n.to_string(),
-                        _ => String::new(),
-                    }
-                    .trim_end_matches(":0")
-                    .to_string();
-                    if ip.is_empty() {
-                        continue;
-                    }
-                    let dest = match n.destination() {
-                        Some(Address::Inet(d)) => d.to_string(),
-                        _ => String::new(),
-                    };
-                    self.network_interfaces.push(NetworkInterface {
-                        name: n.name().to_owned(),
-                        ip,
-                        dest,
-                    });
-                }
-                Err(_) => println!("Couldn't get information on a nic"),
+        for interface in interfaces {
+            let name = interface.interface_name;
+            if !interface.flags.contains(InterfaceFlags::IFF_UP)
+                || interface.flags.contains(InterfaceFlags::IFF_LOOPBACK)
+                || name.starts_with("utun")
+                || name.starts_with("awd")
+                || name.starts_with("ham")
+            {
+                continue;
+            }
+            // one entry per address, so skip the IPv6 and MAC address ones
+            let address = interface.address.as_ref();
+            if let Some(ipv4) = address.and_then(|a| a.as_sockaddr_in()) {
+                self.network_interfaces.push(NetworkInterface {
+                    name,
+                    ip: ipv4.ip().to_string(),
+                });
             }
         }
     }
 
-    async fn update_sensors(&mut self) {
+    fn update_sensors(&mut self) {
         self.sensors.clear();
         self.components.refresh(false);
         for t in self.components.iter() {
@@ -628,7 +609,7 @@ impl CPUTimeApp {
         }
     }
 
-    async fn update_disk(&mut self) {
+    fn update_disk(&mut self) {
         debug!("Updating Disks");
 
         static IGNORED_FILE_SYSTEMS: &[&[u8]] = &[
@@ -738,11 +719,10 @@ impl CPUTimeApp {
             current_io.write_bytes += p.write_bytes;
         }
 
-        self.update_disk_histograms(total_available, total_space, previous_io, current_io)
-            .await;
+        self.update_disk_histograms(total_available, total_space, previous_io, current_io);
     }
 
-    pub async fn update_disk_histograms(
+    pub fn update_disk_histograms(
         &mut self,
         total_available: u64,
         total_space: u64,
@@ -774,7 +754,7 @@ impl CPUTimeApp {
         }
     }
 
-    pub async fn update_cpu(&mut self) {
+    pub fn update_cpu(&mut self) {
         debug!("Updating CPU");
         let procs = self.system.cpus();
         let mut usage: f32 = 0.0;
@@ -802,7 +782,7 @@ impl CPUTimeApp {
             .add_value_to(&HistogramKind::Cpu, self.cpu_utilization);
     }
 
-    pub async fn update_networks(&mut self) {
+    pub fn update_networks(&mut self) {
         let mut net_in = 0;
         let mut net_out = 0;
         self.networks.refresh(false);
@@ -819,11 +799,11 @@ impl CPUTimeApp {
             .add_value_to(&HistogramKind::NetTx, self.net_out);
     }
 
-    pub async fn update(&mut self, keep_order: bool) {
+    pub fn update(&mut self, keep_order: bool) {
         debug!("Updating Metrics");
         self.system.refresh_all();
-        self.update_cpu().await;
-        self.update_sensors().await;
+        self.update_cpu();
+        self.update_sensors();
 
         #[cfg(target_os = "macos")]
         {
@@ -842,12 +822,12 @@ impl CPUTimeApp {
         self.swap_utilization = self.system.used_swap();
         self.swap_total = self.system.total_swap();
 
-        self.update_networks().await;
+        self.update_networks();
         self.update_process_list(keep_order);
         self.update_frequency();
-        self.update_disk().await;
+        self.update_disk();
         self.get_platform();
-        self.get_nics().await;
+        self.get_nics();
         self.get_batteries();
         self.get_uptime();
         self.update_gfx_devices();
