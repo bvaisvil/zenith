@@ -8,7 +8,7 @@ use std::fs::{canonicalize, read_link};
 use std::ops;
 use std::path::PathBuf;
 use std::time::Duration;
-use sysinfo::Disk;
+use sysinfo::{Disk, DiskUsage};
 
 #[derive(PartialEq, Copy, Clone, Debug)]
 pub struct IoMetrics {
@@ -72,6 +72,22 @@ impl ZDisk {
                 read_bytes: 0,
                 write_bytes: 0,
             },
+        }
+    }
+
+    /// Safe to call more than once per refresh: the same disk can be listed twice
+    pub fn update_io(&mut self, usage: DiskUsage) {
+        self.current_io = IoMetrics {
+            read_bytes: usage.total_read_bytes,
+            write_bytes: usage.total_written_bytes,
+        };
+        self.previous_io = IoMetrics {
+            read_bytes: usage.total_read_bytes - usage.read_bytes,
+            write_bytes: usage.total_written_bytes - usage.written_bytes,
+        };
+        // first reading: sysinfo reports everything since boot, so don't show it as a spike
+        if self.previous_io.read_bytes == 0 && self.previous_io.write_bytes == 0 {
+            self.previous_io = self.current_io;
         }
     }
 
@@ -311,5 +327,36 @@ mod tests {
         let tick = Duration::from_secs(1);
         assert_eq!(disk.get_read_bytes_sec(&tick), 1_000_000_000.0);
         assert_eq!(disk.get_write_bytes_sec(&tick), 500_000_000.0);
+    }
+
+    // Tests for ZDisk update_io
+    fn usage(total_read: u64, read: u64, total_written: u64, written: u64) -> DiskUsage {
+        DiskUsage {
+            total_read_bytes: total_read,
+            read_bytes: read,
+            total_written_bytes: total_written,
+            written_bytes: written,
+        }
+    }
+
+    #[test]
+    fn test_update_io_first_reading_is_not_a_spike() {
+        let mut disk = ZDisk::new_total();
+        disk.update_io(usage(5000, 5000, 9000, 9000));
+
+        let tick = Duration::from_secs(1);
+        assert_eq!(disk.get_read_bytes_sec(&tick), 0.0);
+        assert_eq!(disk.get_write_bytes_sec(&tick), 0.0);
+    }
+
+    #[test]
+    fn test_update_io_same_disk_listed_twice() {
+        let mut disk = ZDisk::new_total();
+        disk.update_io(usage(5000, 100, 9000, 200));
+        disk.update_io(usage(5000, 100, 9000, 200));
+
+        let tick = Duration::from_secs(1);
+        assert_eq!(disk.get_read_bytes_sec(&tick), 100.0);
+        assert_eq!(disk.get_write_bytes_sec(&tick), 200.0);
     }
 }

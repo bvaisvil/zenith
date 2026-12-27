@@ -660,16 +660,7 @@ impl CPUTimeApp {
             let zd = self.disks.entry(name).or_insert(ZDisk::from_disk(d));
             zd.size_bytes = d.total_space();
             zd.available_bytes = d.available_space();
-            // usage
-            let usage = d.usage();
-            zd.previous_io.read_bytes = usage.total_read_bytes - usage.read_bytes;
-            zd.previous_io.write_bytes = usage.total_written_bytes - usage.written_bytes;
-            zd.current_io.read_bytes = usage.total_read_bytes;
-            zd.current_io.write_bytes = usage.total_written_bytes;
-            // first reading: sysinfo reports everything since boot, so don't show it as a spike
-            if zd.previous_io.read_bytes == 0 && zd.previous_io.write_bytes == 0 {
-                zd.previous_io = zd.current_io;
-            }
+            zd.update_io(d.usage());
             total_available += zd.available_bytes;
             total_space += zd.size_bytes;
             updated.insert(zd.name.to_string(), true);
