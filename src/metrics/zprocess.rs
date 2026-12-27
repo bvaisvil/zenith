@@ -548,6 +548,7 @@ impl ProcessStatusExt for ProcessStatus {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::os::unix::process::ExitStatusExt;
     use std::time::Duration;
 
     fn create_test_process() -> ZProcess {
@@ -789,5 +790,22 @@ mod tests {
         let rate = process.get_read_bytes_sec(&tick_rate);
 
         assert_eq!(rate, 1_000_000_000.0);
+    }
+
+    #[test]
+    fn test_terminate_process() {
+        let mut child = std::process::Command::new("sleep")
+            .arg("30")
+            .spawn()
+            .unwrap();
+        let mut process = create_test_process();
+        process.pid = child.id();
+
+        assert_eq!(process.terminate(), format!("Signal {SIGTERM} Sent."));
+
+        // wait() also cleans up the child, so its PID no longer exists afterwards
+        let status = child.wait().unwrap();
+        assert_eq!(status.signal(), Some(SIGTERM));
+        assert_eq!(process.terminate(), "No Such Process");
     }
 }
