@@ -603,6 +603,14 @@ impl CPUTimeApp {
     }
 
     fn update_frequency(&mut self) {
+        // if we don't do this some, bogomips will be returned
+        if cfg!(all(
+            target_os = "linux",
+            any(target_arch = "arm", target_arch = "aarch64")
+        )) && !Path::new("/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq").exists()
+        {
+            return;
+        }
         let cpus = self.system.cpus();
         if !cpus.is_empty() {
             self.frequency = cpus.iter().map(|c| c.frequency()).sum::<u64>() / cpus.len() as u64;

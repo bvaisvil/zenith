@@ -22,6 +22,7 @@ Dates are the GitHub release dates.
 - The CPU title showed 0 MHz on Apple Silicon. It now shows the maximum frequency of the performance cores.
 - On Linux, the CPU frequency is averaged over all cores, not just the first ten.
 - on macOS, individual disks showed no read or write activity.
+- on some linux + arm bogomips would be returned we now don't report frequency in those instances
 
 ## [0.15.2] - 2026-12-24
 
