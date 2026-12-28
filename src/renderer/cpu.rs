@@ -181,13 +181,19 @@ fn render_cpu_bars(app: &CPUTimeApp, area: Rect, f: &mut Frame<'_>, style: &Styl
     let widest_label = cpus.iter().map(|(s, _)| s.len()).max().unwrap_or(0) as u16;
     let full_width = widest_label * core_count + (core_count - 1);
 
+    let frequency = if app.frequency > 0 {
+        format!("@{} MHz", app.frequency)
+    } else {
+        String::new()
+    };
+
     Block::default()
         .title(Span::styled(
             format!(
-                "CPU{} {}@{} MHz",
+                "CPU{} {}{}",
                 if core_count > 1 { "S" } else { "" },
                 core_count,
-                app.frequency
+                frequency
             ),
             *style,
         ))

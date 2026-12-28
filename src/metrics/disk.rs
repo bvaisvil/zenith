@@ -3,40 +3,17 @@
  */
 
 use crate::util::percent_of;
-use futures::StreamExt;
-use heim::disk::{io_counters, IoCounters};
-use heim::units::information::byte;
-use std::collections::HashMap;
 use std::ffi::OsStr;
 use std::fs::{canonicalize, read_link};
 use std::ops;
 use std::path::PathBuf;
 use std::time::Duration;
-use sysinfo::Disk;
+use sysinfo::{Disk, DiskUsage};
 
 #[derive(PartialEq, Copy, Clone, Debug)]
 pub struct IoMetrics {
     pub read_bytes: u64,
     pub write_bytes: u64,
-}
-
-impl IoMetrics {
-    pub fn from_io_counters(io_counters: &IoCounters) -> IoMetrics {
-        IoMetrics {
-            read_bytes: io_counters.read_bytes().get::<byte>(),
-            write_bytes: io_counters.write_bytes().get::<byte>(),
-        }
-    }
-}
-
-impl ops::Add for IoMetrics {
-    type Output = IoMetrics;
-    fn add(self, rhs: Self) -> Self {
-        IoMetrics {
-            read_bytes: rhs.read_bytes,
-            write_bytes: rhs.write_bytes,
-        }
-    }
 }
 
 impl ops::AddAssign<IoMetrics> for IoMetrics {
@@ -98,6 +75,22 @@ impl ZDisk {
         }
     }
 
+    /// Safe to call more than once per refresh: the same disk can be listed twice
+    pub fn update_io(&mut self, usage: DiskUsage) {
+        self.current_io = IoMetrics {
+            read_bytes: usage.total_read_bytes,
+            write_bytes: usage.total_written_bytes,
+        };
+        self.previous_io = IoMetrics {
+            read_bytes: usage.total_read_bytes - usage.read_bytes,
+            write_bytes: usage.total_written_bytes - usage.written_bytes,
+        };
+        // first reading: sysinfo reports everything since boot, so don't show it as a spike
+        if self.previous_io.read_bytes == 0 && self.previous_io.write_bytes == 0 {
+            self.previous_io = self.current_io;
+        }
+    }
+
     pub fn get_perc_free_space(&self) -> f32 {
         if self.size_bytes < 1 {
             return 0.0;
@@ -145,32 +138,6 @@ pub fn get_device_name(dev: &OsStr) -> String {
         }
     } else {
         dev.to_string_lossy().to_string()
-    }
-}
-
-pub async fn get_disk_io_metrics(disks: &mut HashMap<String, ZDisk>) {
-    let io_counters_fut = io_counters().await;
-
-    if let Ok(io_counter_stream) = io_counters_fut {
-        ::futures::pin_mut!(io_counter_stream);
-        while let Some(i) = io_counter_stream.next().await {
-            if let Ok(i) = i {
-                let name = i.device_name().to_string_lossy().to_string();
-                debug!("Name: {:}", name);
-                if let Some(d) = disks.get_mut(&format!("/dev/{name:}")) {
-                    let io_metrics = IoMetrics::from_io_counters(&i);
-                    d.previous_io = d.current_io;
-                    d.current_io = io_metrics;
-                    if d.previous_io.write_bytes == 0 && d.previous_io.read_bytes == 0 {
-                        d.previous_io.write_bytes = d.current_io.write_bytes;
-                        d.previous_io.read_bytes = d.current_io.read_bytes;
-                    }
-                    debug!("{:?}", d);
-                }
-            } else {
-                debug!("Couldn't get counters for a disk, skipping.")
-            }
-        }
     }
 }
 
@@ -360,5 +327,52 @@ mod tests {
         let tick = Duration::from_secs(1);
         assert_eq!(disk.get_read_bytes_sec(&tick), 1_000_000_000.0);
         assert_eq!(disk.get_write_bytes_sec(&tick), 500_000_000.0);
+    }
+
+    // Tests for ZDisk update_io
+    fn usage(total_read: u64, read: u64, total_written: u64, written: u64) -> DiskUsage {
+        DiskUsage {
+            total_read_bytes: total_read,
+            read_bytes: read,
+            total_written_bytes: total_written,
+            written_bytes: written,
+        }
+    }
+
+    #[test]
+    fn test_update_io_first_reading_is_not_a_spike() {
+        let mut disk = ZDisk::new_total();
+        disk.update_io(usage(5000, 5000, 9000, 9000));
+
+        let tick = Duration::from_secs(1);
+        assert_eq!(disk.get_read_bytes_sec(&tick), 0.0);
+        assert_eq!(disk.get_write_bytes_sec(&tick), 0.0);
+    }
+
+    #[test]
+    fn test_update_io_same_disk_listed_twice() {
+        let mut disk = ZDisk::new_total();
+        disk.update_io(usage(5000, 100, 9000, 200));
+        disk.update_io(usage(5000, 100, 9000, 200));
+
+        let tick = Duration::from_secs(1);
+        assert_eq!(disk.get_read_bytes_sec(&tick), 100.0);
+        assert_eq!(disk.get_write_bytes_sec(&tick), 200.0);
+    }
+
+    // Only Linux code uses +=, so without this test a macOS build wouldn't notice it missing
+    #[test]
+    fn test_io_metrics_add_assign() {
+        let mut total = IoMetrics {
+            read_bytes: 1,
+            write_bytes: 2,
+        };
+        total += IoMetrics {
+            read_bytes: 10,
+            write_bytes: 20,
+        };
+
+        assert_eq!(total.read_bytes, 11);
+        assert_eq!(total.write_bytes, 22);
     }
 }

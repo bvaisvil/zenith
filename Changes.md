@@ -18,12 +18,16 @@ Dates are the GitHub release dates.
 - Uptime on macOS includes time spent asleep, matching the `uptime` command.
 - Host information, uptime, CPU frequency and the check for another running copy of Zenith use `sysinfo` instead of `heim`.
 - Signals are now sent with libc not heim
+- disk I/O now comes from `sysinfo` instead of `heim`
+- Network interfaces info comes from `nix` instead of `heim`
 - On Linux, the IO wait and swap wait of a process are summed over all of its threads, now that threads are hidden by default. Like CPU%, they can go above 100%.
 
 ### Fixed
 
 - The CPU title showed 0 MHz on Apple Silicon. It now shows the maximum frequency of the performance cores.
 - On Linux, the CPU frequency is averaged over all cores, not just the first ten.
+- on macOS, individual disks showed no read or write activity.
+- on some linux + arm bogomips would be returned we now don't report frequency in those instances
 - On Linux, the thread total counted each process's threads again for every thread row.
 
 ## [0.15.2] - 2026-12-24

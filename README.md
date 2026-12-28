@@ -261,7 +261,7 @@ In the process table:
 
 - [ratatui](https://github.com/ratatui/ratatui)
 - [sysinfo](https://github.com/GuillaumeGomez/sysinfo)
-- [heim](https://github.com/heim-rs/heim)
+- [nix](https://github.com/nix-rust/nix)
 - [starship-battery](https://github.com/starship/rust-battery)
 - [serde](https://github.com/serde-rs/serde)
 - [gumdrop](https://github.com/murarth/gumdrop)
