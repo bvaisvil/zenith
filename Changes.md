@@ -7,6 +7,10 @@ Dates are the GitHub release dates.
 
 ## [Unreleased]
 
+### Added
+
+- `H` shows or hides the threads of each process in the process table. On Linux the table listed every userland thread as a row of its own; these are now hidden by default, as in `top`.
+
 ### Changed
 
 - The title bar shows the OS or distribution name and version, such as `macOS 15.6.1` or `Ubuntu 24.04`, instead of the kernel name and version.
@@ -16,6 +20,7 @@ Dates are the GitHub release dates.
 - Signals are now sent with libc not heim
 - disk I/O now comes from `sysinfo` instead of `heim`
 - Network interfaces info comes from `nix` instead of `heim`
+- On Linux, the IO wait and swap wait of a process are summed over all of its threads, now that threads are hidden by default. Like CPU%, they can go above 100%.
 
 ### Fixed
 
@@ -23,6 +28,7 @@ Dates are the GitHub release dates.
 - On Linux, the CPU frequency is averaged over all cores, not just the first ten.
 - on macOS, individual disks showed no read or write activity.
 - on some linux + arm bogomips would be returned we now don't report frequency in those instances
+- On Linux, the thread total counted each process's threads again for every thread row.
 
 ## [0.15.2] - 2026-12-24
 

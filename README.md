@@ -255,6 +255,7 @@ In the process table:
 | `;` | Switch between ascending and descending |
 | `/` | Filter processes (`Esc` to leave) |
 | `p` | Toggle paths |
+| `H` | Show or hide the threads of each process (Linux) |
 
 ## Built using these great crates
 
