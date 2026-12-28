@@ -892,12 +892,13 @@ impl CPUTimeApp {
     }
 }
 
-#[cfg(all(test, target_os = "linux"))]
+#[cfg(test)]
 mod tests {
     use super::*;
     use std::sync::mpsc;
 
     /// Thread id of the calling thread, read from `/proc/thread-self` (`<pid>/task/<tid>`).
+    #[cfg(target_os = "linux")]
     fn current_tid() -> u32 {
         let link = fs::read_link("/proc/thread-self").expect("read /proc/thread-self");
         link.file_name()
@@ -907,6 +908,47 @@ mod tests {
     }
 
     #[test]
+    fn threads_total_counts_each_process_once() {
+        // a second thread, so this process has more than one
+        let (stop_tx, stop_rx) = mpsc::channel::<()>();
+        let worker = std::thread::spawn(move || {
+            let _ = stop_rx.recv();
+        });
+        let pid = std::process::id();
+
+        let mut app = CPUTimeApp::new(Duration::from_secs(1), None);
+        futures::executor::block_on(app.update(false));
+
+        let process = app.process_map.get(&pid).expect("test process");
+        assert!(process.threads_total >= 2);
+        assert!(app.threads_total >= process.threads_total as usize);
+
+        let per_process: usize = app
+            .process_map
+            .values()
+            .filter(|p| !p.is_thread)
+            .map(|p| p.threads_total as usize)
+            .sum();
+        assert_eq!(app.threads_total, per_process);
+
+        // On Linux every thread is also an entry, and it reports the thread
+        // count of its whole process, so counting it too would add that again.
+        #[cfg(target_os = "linux")]
+        {
+            let all_entries: usize = app
+                .process_map
+                .values()
+                .map(|p| p.threads_total as usize)
+                .sum();
+            assert!(all_entries > app.threads_total);
+        }
+
+        stop_tx.send(()).expect("stop worker");
+        worker.join().expect("join worker");
+    }
+
+    #[test]
+    #[cfg(target_os = "linux")]
     fn process_table_hides_threads_unless_shown() {
         let (tid_tx, tid_rx) = mpsc::channel();
         let (stop_tx, stop_rx) = mpsc::channel::<()>();

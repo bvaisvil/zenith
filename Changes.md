@@ -18,6 +18,7 @@ Dates are the GitHub release dates.
 - Uptime on macOS includes time spent asleep, matching the `uptime` command.
 - Host information, uptime, CPU frequency and the check for another running copy of Zenith use `sysinfo` instead of `heim`.
 - Signals are now sent with libc not heim
+- On Linux, the IO wait and swap wait of a process are summed over all of its threads, now that threads are hidden by default. Like CPU%, they can go above 100%.
 
 ### Fixed
 

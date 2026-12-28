@@ -322,11 +322,19 @@ impl ZProcess {
         (self.swap_delay.as_secs_f64() / process_duration.as_secs_f64()) * 100.0
     }
 
+    /// Reads the IO and swap delay totals of this task from taskstats.
+    ///
+    /// A thread gets only its own delays. A process gets the sum over all of
+    /// its threads, so its IO and swap wait can go above 100%, like CPU%.
     #[cfg(target_os = "linux")]
     pub fn update_delay(&mut self, client: &Option<Client>) {
         debug!("Getting Task Stats for {}", self.pid);
         if let Some(c) = client {
-            let stats_result = c.pid_stats(self.pid);
+            let stats_result = if self.is_thread {
+                c.pid_stats(self.pid)
+            } else {
+                c.tgid_stats(self.pid)
+            };
             match stats_result {
                 Ok(s) => {
                     self.prev_io_delay = self.io_delay;
