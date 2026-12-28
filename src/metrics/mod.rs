@@ -904,7 +904,7 @@ mod tests {
         let pid = std::process::id();
 
         let mut app = CPUTimeApp::new(Duration::from_secs(1), None);
-        futures::executor::block_on(app.update(false));
+        app.update(false);
 
         let process = app.process_map.get(&pid).expect("test process");
         assert!(process.threads_total >= 2);
@@ -947,7 +947,7 @@ mod tests {
         let pid = std::process::id();
 
         let mut app = CPUTimeApp::new(Duration::from_secs(1), None);
-        futures::executor::block_on(app.update(false));
+        app.update(false);
 
         assert!(app.process_map.get(&tid).is_some_and(|p| p.is_thread));
         assert!(app.process_map.get(&pid).is_some_and(|p| !p.is_thread));
@@ -958,12 +958,12 @@ mod tests {
         assert!(app.processes.contains(&pid));
         assert!(app.processes.contains(&tid));
 
-        futures::executor::block_on(app.update(true));
+        app.update(true);
         assert!(app.processes.contains(&tid));
 
         app.set_show_threads(false);
         assert!(!app.processes.contains(&tid));
-        futures::executor::block_on(app.update(false));
+        app.update(false);
         assert!(!app.processes.contains(&tid));
 
         stop_tx.send(()).expect("stop worker");
