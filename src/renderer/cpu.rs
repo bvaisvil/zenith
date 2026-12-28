@@ -190,7 +190,7 @@ fn render_cpu_bars(app: &CPUTimeApp, area: Rect, f: &mut Frame<'_>, style: &Styl
     Block::default()
         .title(Span::styled(
             format!(
-                "CPU{} {}@{} MHz",
+                "CPU{} {}{} MHz",
                 if core_count > 1 { "S" } else { "" },
                 core_count,
                 frequency
