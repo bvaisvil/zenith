@@ -22,6 +22,7 @@ use std::convert::TryInto;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use sysinfo::Process;
 use sysinfo::ProcessStatus;
+use sysinfo::ThreadKind;
 
 use chrono::prelude::DateTime;
 use chrono::Duration as CDuration;
@@ -121,6 +122,8 @@ pub struct ZProcess {
     pub nice: i32,
     pub virtual_memory: u64,
     pub threads_total: u64,
+    /// A userland thread of another process (Linux lists each one as its own task).
+    pub is_thread: bool,
     pub read_bytes: u64,
     pub write_bytes: u64,
     pub prev_read_bytes: u64,
@@ -198,6 +201,7 @@ impl ZProcess {
             nice: 0,     // process.nice,
             virtual_memory: process.virtual_memory(),
             threads_total: 0, // process.threads_total,
+            is_thread: process.thread_kind() == Some(ThreadKind::Userland),
             read_bytes: disk_usage.total_read_bytes,
             write_bytes: disk_usage.total_written_bytes,
             prev_read_bytes: disk_usage.total_read_bytes,
@@ -318,11 +322,19 @@ impl ZProcess {
         (self.swap_delay.as_secs_f64() / process_duration.as_secs_f64()) * 100.0
     }
 
+    /// Reads the IO and swap delay totals of this task from taskstats.
+    ///
+    /// A thread gets only its own delays. A process gets the sum over all of
+    /// its threads, so its IO and swap wait can go above 100%, like CPU%.
     #[cfg(target_os = "linux")]
     pub fn update_delay(&mut self, client: &Option<Client>) {
         debug!("Getting Task Stats for {}", self.pid);
         if let Some(c) = client {
-            let stats_result = c.pid_stats(self.pid);
+            let stats_result = if self.is_thread {
+                c.pid_stats(self.pid)
+            } else {
+                c.tgid_stats(self.pid)
+            };
             match stats_result {
                 Ok(s) => {
                     self.prev_io_delay = self.io_delay;
@@ -566,6 +578,7 @@ mod tests {
             nice: 0,
             virtual_memory: 2 * 1024 * 1024,
             threads_total: 4,
+            is_thread: false,
             read_bytes: 1000,
             write_bytes: 500,
             prev_read_bytes: 500,

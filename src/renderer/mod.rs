@@ -873,6 +873,11 @@ impl TerminalRenderer<'_> {
             Key::Char('p') => {
                 self.show_paths = !self.show_paths;
             }
+            Key::Char('H') => {
+                self.app.set_show_threads(!self.app.show_threads);
+                self.highlighted_row = 0;
+                self.process_table_row_start = 0;
+            }
             Key::Char('/') => {
                 self.show_find = true;
                 self.highlighted_row = 0;

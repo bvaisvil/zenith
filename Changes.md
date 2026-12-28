@@ -7,6 +7,10 @@ Dates are the GitHub release dates.
 
 ## [Unreleased]
 
+### Added
+
+- `H` shows or hides the threads of each process in the process table. On Linux the table listed every userland thread as a row of its own; these are now hidden by default, as in `top`.
+
 ### Changed
 
 - The title bar shows the OS or distribution name and version, such as `macOS 15.6.1` or `Ubuntu 24.04`, instead of the kernel name and version.
@@ -14,11 +18,13 @@ Dates are the GitHub release dates.
 - Uptime on macOS includes time spent asleep, matching the `uptime` command.
 - Host information, uptime, CPU frequency and the check for another running copy of Zenith use `sysinfo` instead of `heim`.
 - Signals are now sent with libc not heim
+- On Linux, the IO wait and swap wait of a process are summed over all of its threads, now that threads are hidden by default. Like CPU%, they can go above 100%.
 
 ### Fixed
 
 - The CPU title showed 0 MHz on Apple Silicon. It now shows the maximum frequency of the performance cores.
 - On Linux, the CPU frequency is averaged over all cores, not just the first ten.
+- On Linux, the thread total counted each process's threads again for every thread row.
 
 ## [0.15.2] - 2026-12-24
 
