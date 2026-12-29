@@ -89,7 +89,10 @@ pub fn load_zenith_store(path: &Path, current_time: &SystemTime) -> Option<Histo
             debug!("Decompressed");
         }
     } else {
-        debug!("Not a gzip file.");
+        // Only releases before 0.14 wrote uncompressed stores, and their layout is
+        // different. bincode can misread one without returning an error (#126).
+        error!("{}: store was written by zenith < 0.14", DSER_ERROR);
+        return None;
     }
     let mut hm: HistogramMap = match bincode::deserialize(&data) {
         Ok(hm) => hm,
@@ -106,17 +109,14 @@ pub fn load_zenith_store(path: &Path, current_time: &SystemTime) -> Option<Histo
             let week_ticks = ONE_WEEK / hm.tick.as_secs();
             for v in hm.map.values_mut() {
                 let data = v.data.to_mut();
+                // drain anything longer than a week ago
                 if data.len() as u64 > week_ticks {
                     let end = data.len() as u64 - week_ticks;
                     data.drain(0..end as usize);
                 }
-                let mut dur = d;
-                // add 0s between then and now.
-                let zero_dur = Duration::from_secs(0);
-                while dur > zero_dur + hm.tick {
-                    data.push(0);
-                    dur -= hm.tick;
-                }
+                // add 0s between then and now, up to the week we keep.
+                let gap_ticks = (d.as_millis() / hm.tick.as_millis()).min(week_ticks as u128);
+                data.resize(data.len() + gap_ticks as usize, 0);
             }
         }
     }
@@ -281,6 +281,8 @@ impl Drop for HistogramMap {
 
 #[cfg(test)]
 mod tests {
+    use num_traits::int;
+
     use super::*;
     use std::time::Duration;
 
@@ -479,6 +481,52 @@ mod tests {
         assert_eq!(h_data[h_data.len() - 1], 95);
         assert_eq!(h_data[h_data.len() - 2], 75);
         assert_eq!(h_data[h_data.len() - 3], 55);
+    }
+
+    #[test]
+    fn test_load_store_written_before_0_14() {
+        let now = SystemTime::now();
+        let old: Vec<i64> = vec![0, 0, 0, 0, 7].into();
+        let path = std::env::temp_dir().join(format!("zenith-legacy-{}", std::process::id()));
+        fs::write(&path, bincode::serialize(&old).unwrap()).unwrap();
+        let loaded = load_zenith_store(&path, &now);
+        fs::remove_file(&path).unwrap();
+        assert!(loaded.is_none());
+    }
+
+    /// Saves a store holding one CPU value, then loads it `gap` later.
+    fn cpu_data_after_gap(name: &str, tick: Duration, gap: Duration) -> Vec<u64> {
+        let stopped = SystemTime::now();
+        let mut hm = HistogramMap::new(Duration::from_secs(0), tick, None);
+        hm.add_value_to(&HistogramKind::Cpu, 7);
+        hm.previous_stop = Some(stopped);
+
+        let path = std::env::temp_dir().join(format!("zenith-{}-{}", name, std::process::id()));
+        let mut gz = GzEncoder::new(fs::File::create(&path).unwrap(), Compression::default());
+        gz.write_all(&bincode::serialize(&hm).unwrap()).unwrap();
+        gz.finish().unwrap();
+        let loaded = load_zenith_store(&path, &(stopped + gap));
+        fs::remove_file(&path).unwrap();
+        loaded
+            .unwrap()
+            .get(&HistogramKind::Cpu)
+            .unwrap()
+            .data()
+            .to_vec()
+    }
+
+    #[test]
+    fn test_load_store_fills_gap_with_zeros() {
+        let tick = Duration::from_millis(1500);
+        let data = cpu_data_after_gap("short-gap", tick, Duration::from_secs(10));
+        assert_eq!(data, [7, 0, 0, 0, 0, 0, 0]);
+    }
+
+    #[test]
+    fn test_load_store_limits_gap_to_one_week() {
+        let tick = Duration::from_secs(2);
+        let data = cpu_data_after_gap("long-gap", tick, Duration::from_secs(ONE_WEEK * 52));
+        assert_eq!(data.len() as u64, 1 + ONE_WEEK / 2);
     }
 
     #[test]
