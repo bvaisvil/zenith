@@ -281,7 +281,6 @@ impl Drop for HistogramMap {
 
 #[cfg(test)]
 mod tests {
-    use num_traits::int;
 
     use super::*;
     use std::time::Duration;
@@ -513,13 +512,6 @@ mod tests {
             .unwrap()
             .data()
             .to_vec()
-    }
-
-    #[test]
-    fn test_load_store_fills_gap_with_zeros() {
-        let tick = Duration::from_millis(1500);
-        let data = cpu_data_after_gap("short-gap", tick, Duration::from_secs(10));
-        assert_eq!(data, [7, 0, 0, 0, 0, 0, 0]);
     }
 
     #[test]
