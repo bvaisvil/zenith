@@ -823,6 +823,10 @@ impl CPUTimeApp {
         self.networks.refresh(false);
         for (_iface, data) in self.networks.iter() {
             debug!("iface: {}", _iface);
+            // local traffic never reaches the network
+            if data.ip_networks().iter().any(|ip| ip.addr.is_loopback()) {
+                continue;
+            }
             net_in += data.received();
             net_out += data.transmitted();
         }
@@ -882,6 +886,8 @@ impl CPUTimeApp {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io::Write;
+    use std::net::{TcpListener, TcpStream};
     use std::sync::mpsc;
 
     /// Thread id of the calling thread, read from `/proc/thread-self` (`<pid>/task/<tid>`).
@@ -968,5 +974,32 @@ mod tests {
 
         stop_tx.send(()).expect("stop worker");
         worker.join().expect("join worker");
+    }
+
+    #[test]
+    fn network_usage_ignores_loopback() {
+        // far more than the other interfaces move while the test runs
+        const SENT: usize = 256 * 1024 * 1024;
+
+        let mut app = CPUTimeApp::new(Duration::from_secs(1), None);
+        app.update_networks();
+
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind to loopback");
+        let address = listener.local_addr().expect("get listener address");
+        let sender = std::thread::spawn(move || {
+            let mut stream = TcpStream::connect(address).expect("connect over loopback");
+            let chunk = vec![0; 1024 * 1024];
+            for _ in 0..SENT / chunk.len() {
+                stream.write_all(&chunk).expect("send over loopback");
+            }
+        });
+        let (mut stream, _) = listener.accept().expect("accept connection");
+        let received = std::io::copy(&mut stream, &mut std::io::sink()).expect("receive data");
+        sender.join().expect("join sender");
+        assert_eq!(received, SENT as u64);
+
+        app.update_networks();
+        assert!(app.net_in < received, "net_in: {}", app.net_in);
+        assert!(app.net_out < received, "net_out: {}", app.net_out);
     }
 }
