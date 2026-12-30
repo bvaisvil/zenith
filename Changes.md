@@ -31,6 +31,7 @@ Dates are the GitHub release dates.
 - On Linux, the thread total counted each process's threads again for every thread row.
 - No longer asks about a database tick of 0 when it finds history written by a version before 0.14. That history can't be read, so a new database is started. ([#126])
 - Starting Zenith after a long break no longer uses a large amount of memory to fill in the time it wasn't running.
+- Loopback traffic is no longer counted as network activity.
 
 ## [0.15.2] - 2026-12-24
 
