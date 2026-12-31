@@ -16,7 +16,6 @@ use linux_taskstats::Client;
 use procfs;
 
 use std::cmp::Ordering;
-#[cfg(target_os = "linux")]
 use std::cmp::Ordering::Equal;
 use std::convert::TryInto;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -544,6 +543,7 @@ impl ProcessStatusExt for ProcessStatus {
             ProcessStatus::Run => "R",
             ProcessStatus::Sleep => "S",
             ProcessStatus::Stop => "T",
+            ProcessStatus::Suspended => "s",
             ProcessStatus::Zombie => "Z",
             ProcessStatus::Tracing => "t",
             ProcessStatus::Dead => "x",

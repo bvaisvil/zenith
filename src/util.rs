@@ -163,7 +163,7 @@ async fn name_of_process_for_pidfile(path: &Path) -> Option<String> {
     let data = std::fs::read_to_string(path).ok()?;
     let pid = Pid::from_u32(data.parse().ok()?);
 
-    let mut system = System::new();
+    let mut system = System::new().ok()?;
     system.refresh_processes(ProcessesToUpdate::Some(&[pid]), true);
     let process = system.process(pid)?;
     Some(process.name().to_string_lossy().into_owned())

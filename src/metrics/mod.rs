@@ -223,9 +223,9 @@ fn os_label() -> String {
     let name = if cfg!(target_os = "macos") {
         "macOS".to_owned()
     } else {
-        System::name().unwrap_or_else(|| "Linux".to_owned())
+        System::name().unwrap_or_else(|_| "Linux".to_owned())
     };
-    match System::os_version() {
+    match System::os_version().ok() {
         Some(version) => format!("{name} {version}"),
         None => name,
     }
@@ -327,10 +327,11 @@ impl CPUTimeApp {
         let mut s = CPUTimeApp {
             histogram_map,
             cpus: vec![],
-            system: System::new_all(),
-            components: Components::new_with_refreshed_list(),
-            disks_cache: Disks::new_with_refreshed_list(),
-            networks: Networks::new_with_refreshed_list(),
+            system: System::new_all().expect("Couldn't create sysinfo, required for CPUTimeApp."),
+            components: Components::new_with_refreshed_list()
+                .expect("Couldn't refresh components."),
+            disks_cache: Disks::new_with_refreshed_list().expect("Couldn't refresh disks."),
+            networks: Networks::new_with_refreshed_list().expect("Couldn't refresh networks."),
             cpu_utilization: 0,
             mem_utilization: 0,
             mem_total: 0,
@@ -392,12 +393,12 @@ impl CPUTimeApp {
     fn get_platform(&mut self) {
         debug!("Updating Platform");
         self.arch = System::cpu_arch();
-        self.hostname = System::host_name().unwrap_or_else(|| "unknown".to_owned());
+        self.hostname = System::host_name().unwrap_or_else(|_| "unknown".to_owned());
         self.os_version = os_label();
     }
 
     fn get_uptime(&mut self) {
-        self.uptime = Duration::from_secs(System::uptime());
+        self.uptime = Duration::from_secs(System::uptime().unwrap_or(0));
     }
 
     fn get_batteries(&mut self) {
@@ -679,7 +680,7 @@ impl CPUTimeApp {
         let mut total_available = 0;
         let mut total_space = 0;
 
-        for d in self.disks_cache.list().iter() {
+        for d in self.disks_cache.iter() {
             let name = d.name().to_string_lossy();
             let mp = d.mount_point().to_string_lossy();
             if cfg!(target_os = "linux") {
@@ -799,7 +800,7 @@ impl CPUTimeApp {
             if i == 0 {
                 self.processor_name = p.name().to_owned();
             }
-            let mut u = p.cpu_usage();
+            let mut u = p.usage();
             if u.is_nan() {
                 u = 0.0;
             }
@@ -822,7 +823,10 @@ impl CPUTimeApp {
         let mut net_out = 0;
         self.networks.refresh(false);
         for (_iface, data) in self.networks.iter() {
-            debug!("iface: {}", _iface);
+            debug!(
+                "iface: {}",
+                _iface.to_str().unwrap_or("couldn't decode interface name")
+            );
             net_in += data.received();
             net_out += data.transmitted();
         }
