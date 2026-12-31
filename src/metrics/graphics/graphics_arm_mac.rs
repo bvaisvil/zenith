@@ -5,28 +5,81 @@
 use crate::metrics::graphics::device::{GraphicsDevice, GraphicsExt};
 use crate::metrics::histogram::HistogramKind;
 use crate::metrics::CPUTimeApp;
+use crate::util::percent_of;
+use core_foundation::base::{kCFAllocatorDefault, CFType, TCFType};
+use core_foundation::dictionary::{CFDictionary, CFMutableDictionaryRef};
+use core_foundation::number::CFNumber;
+use core_foundation::string::{CFString, CFStringRef};
+use objc2_metal::{MTLCreateSystemDefaultDevice, MTLDevice};
 use std::fmt;
-use sysinfo::{Gpu, Gpus};
+use std::os::raw::c_char;
+
+fn gpu_memory_limit() -> Option<u64> {
+    let device = MTLCreateSystemDefaultDevice()?;
+    Some(device.recommendedMaxWorkingSetSize())
+}
+
+#[link(name = "CoreGraphics", kind = "framework")]
+extern "C" {}
+
+#[link(name = "IOKit", kind = "framework")]
+extern "C" {
+    fn IOServiceMatching(name: *const c_char) -> CFMutableDictionaryRef;
+    fn IOServiceGetMatchingService(port: u32, matching: CFMutableDictionaryRef) -> u32;
+    fn IORegistryEntryCreateCFProperty(
+        entry: u32,
+        key: CFStringRef,
+        allocator: core_foundation::base::CFAllocatorRef,
+        options: u32,
+    ) -> *const std::ffi::c_void;
+    fn IOObjectRelease(object: u32) -> i32;
+}
 
 impl GraphicsExt for CPUTimeApp {
     fn update_gfx_devices(&mut self) {
         self.gfx_devices.clear();
-
-        if let Ok(gpus) = Gpus::new_with_refreshed_list() {
-            for d in gpus.iter() {
-                let gd = GraphicsDevice::from(d);
-                self.histogram_map.add_value_to(
-                    &HistogramKind::GpuUse(gd.uuid.clone()),
-                    gd.gpu_utilization as u64,
-                );
-
-                self.histogram_map.add_value_to(
-                    &HistogramKind::GpuMem(gd.uuid.clone()),
-                    gd.mem_utilization as u64,
-                );
-                self.gfx_devices.push(gd);
+        let stats: CFDictionary<CFString, CFType> = unsafe {
+            let service = IOServiceGetMatchingService(
+                0,
+                IOServiceMatching(b"IOAccelerator\0".as_ptr().cast()),
+            );
+            if service == 0 {
+                return;
             }
-        }
+            let key = CFString::from_static_string("PerformanceStatistics");
+            let property = IORegistryEntryCreateCFProperty(
+                service,
+                key.as_concrete_TypeRef(),
+                kCFAllocatorDefault,
+                0,
+            );
+            IOObjectRelease(service);
+            if property.is_null() {
+                return;
+            }
+            CFDictionary::wrap_under_create_rule(property.cast())
+        };
+        let get = |name: &'static str| {
+            stats
+                .find(CFString::from_static_string(name))
+                .and_then(|v| v.downcast::<CFNumber>())
+                .and_then(|n| n.to_i64())
+        };
+        let mut gd = GraphicsDevice::new("apple_gpu".to_string());
+        gd.total_memory = gpu_memory_limit().unwrap_or(0);
+        gd.used_memory = get("Alloc system memory").map(|v| v as u64).unwrap_or(0);
+        gd.mem_utilization = percent_of(gd.used_memory, gd.total_memory) as u32;
+        gd.gpu_utilization = get("Device Utilization %").map(|v| v as u32).unwrap_or(0);
+        self.histogram_map.add_value_to(
+            &HistogramKind::GpuUse(gd.uuid.clone()),
+            gd.gpu_utilization as u64,
+        );
+
+        self.histogram_map.add_value_to(
+            &HistogramKind::GpuMem(gd.uuid.clone()),
+            gd.mem_utilization as u64,
+        );
+        self.gfx_devices.push(gd);
     }
 
     fn update_total(&mut self, mut total: Option<GraphicsDevice>) {
@@ -63,30 +116,6 @@ impl GraphicsExt for CPUTimeApp {
     }
 
     fn update_gpu_utilization(&mut self) {}
-}
-
-impl From<&Gpu> for GraphicsDevice {
-    fn from(d: &Gpu) -> Self {
-        let uuid = d.pci().to_string();
-        let mut gd = GraphicsDevice::new(uuid);
-        gd.total_memory = d.total_memory().unwrap_or(0);
-        gd.used_memory = d.used_memory().unwrap_or(0);
-        gd.name = d.model().unwrap_or("unknown").to_string();
-        // not supported by sysinfo
-        gd.clock = 0;
-        gd.max_clock = 0;
-        gd.power_usage = 0;
-        gd.max_power = 0;
-        gd.temperature = 0;
-        gd.temperature_max = 0;
-        gd.decoder_utilization = 0;
-        gd.encoder_utilization = 0;
-        gd.mem_utilization = 0;
-
-        gd.gpu_utilization = d.usage().unwrap_or(0.0) as u32;
-
-        gd
-    }
 }
 
 impl fmt::Display for GraphicsDevice {

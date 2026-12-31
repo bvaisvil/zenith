@@ -500,11 +500,6 @@ impl CPUTimeApp {
                     #[cfg(target_os = "linux")]
                     zp.update_delay(client);
 
-                    #[cfg(all(target_os = "macos", gpu))]
-                    {
-                        zp.gpu_usage = process.gpu_usage().unwrap_or(0.0) as u64;
-                    }
-
                     set_addl_task_info(zp);
 
                     // Update peak values
