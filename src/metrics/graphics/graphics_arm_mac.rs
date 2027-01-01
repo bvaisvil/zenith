@@ -1,5 +1,5 @@
 /*!
- * Copyright 2019-2026, Benjamin Vaisvil and the zenith contributors
+ * Copyright 2019-2027, Benjamin Vaisvil and the zenith contributors
  */
 
 use crate::metrics::graphics::device::{GraphicsDevice, GraphicsExt};
