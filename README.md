@@ -15,7 +15,7 @@
 - Zoomable chart views (with support to scroll back in time)
 - Managing processes with signals
 - Performance data saved between runs
-- GPU Utilization Metrics for NVIDIA GPUs (with `--features nvidia`), including per-process GPU usage
+- GPU Utilization Metrics for NVIDIA (with `--features nvidia`) and Arm Mac GPUs , including per-process GPU usage
 - Disk free space charts
 - [Delay accounting](https://www.kernel.org/doc/html/latest/accounting/delay-accounting.html) (on Linux when running zenith with root permissions)
 
