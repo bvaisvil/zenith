@@ -102,7 +102,7 @@ impl GraphicsExt for CPUTimeApp {
     }
 
     fn update_total(&mut self, mut total: Option<GraphicsDevice>) {
-        if self.gfx_devices.len() > 0 {
+        if !self.gfx_devices.is_empty() {
             // Update the Total "device".
             let count = self.gfx_devices.len() as u32;
             if let Some(t) = total.as_mut() {
