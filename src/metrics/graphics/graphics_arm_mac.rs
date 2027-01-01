@@ -35,29 +35,47 @@ extern "C" {
     fn IOObjectRelease(object: u32) -> i32;
 }
 
+fn get_gpu_property(key: &'static str) -> Option<CFType> {
+    let key = CFString::from_static_string(key);
+    unsafe {
+        let service =
+            IOServiceGetMatchingService(0, IOServiceMatching(b"IOAccelerator\0".as_ptr().cast()));
+        if service == 0 {
+            return None;
+        }
+
+        let property = IORegistryEntryCreateCFProperty(
+            service,
+            key.as_concrete_TypeRef(),
+            kCFAllocatorDefault,
+            0,
+        );
+        IOObjectRelease(service);
+        if property.is_null() {
+            return None;
+        }
+        Some(CFType::wrap_under_create_rule(property))
+    }
+}
+
+fn get_gpu_performance_stats() -> Option<CFDictionary<CFString, CFType>> {
+    let dict = get_gpu_property("PerformanceStatistics")?.downcast::<CFDictionary>()?;
+    Some(unsafe { CFDictionary::wrap_under_get_rule(dict.as_concrete_TypeRef()) })
+}
+
+fn get_gpu_name() -> Option<String> {
+    Some(
+        get_gpu_property("model")?
+            .downcast::<CFString>()?
+            .to_string(),
+    )
+}
+
 impl GraphicsExt for CPUTimeApp {
     fn update_gfx_devices(&mut self) {
         self.gfx_devices.clear();
-        let stats: CFDictionary<CFString, CFType> = unsafe {
-            let service = IOServiceGetMatchingService(
-                0,
-                IOServiceMatching(b"IOAccelerator\0".as_ptr().cast()),
-            );
-            if service == 0 {
-                return;
-            }
-            let key = CFString::from_static_string("PerformanceStatistics");
-            let property = IORegistryEntryCreateCFProperty(
-                service,
-                key.as_concrete_TypeRef(),
-                kCFAllocatorDefault,
-                0,
-            );
-            IOObjectRelease(service);
-            if property.is_null() {
-                return;
-            }
-            CFDictionary::wrap_under_create_rule(property.cast())
+        let Some(stats) = get_gpu_performance_stats() else {
+            return;
         };
         let get = |name: &'static str| {
             stats
@@ -66,6 +84,7 @@ impl GraphicsExt for CPUTimeApp {
                 .and_then(|n| n.to_i64())
         };
         let mut gd = GraphicsDevice::new("apple_gpu".to_string());
+        gd.name = get_gpu_name().unwrap_or("Unknown".to_string());
         gd.total_memory = gpu_memory_limit().unwrap_or(0);
         gd.used_memory = get("Alloc system memory").map(|v| v as u64).unwrap_or(0);
         gd.mem_utilization = percent_of(gd.used_memory, gd.total_memory) as u32;
