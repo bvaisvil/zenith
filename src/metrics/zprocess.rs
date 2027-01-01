@@ -145,6 +145,8 @@ pub struct ZProcess {
     pub peak_write_bytes_sec: f64,
     pub peak_gpu_usage: u64,
     pub peak_fb_utilization: u64,
+    #[cfg(all(target_os = "macos", gpu))]
+    pub previous_gpu_time: u64,
 }
 
 #[cfg(target_os = "macos")]
@@ -223,6 +225,8 @@ impl ZProcess {
             peak_write_bytes_sec: 0.0,
             peak_gpu_usage: 0,
             peak_fb_utilization: 0,
+            #[cfg(all(target_os = "macos", gpu))]
+            previous_gpu_time: 0,
         };
         set_addl_task_info(&mut zp);
 
@@ -606,6 +610,8 @@ mod tests {
             peak_memory: 0,
             peak_read_bytes_sec: 0.0,
             peak_write_bytes_sec: 0.0,
+            #[cfg(all(target_os = "macos", gpu))]
+            previous_gpu_time: 0,
         }
     }
 

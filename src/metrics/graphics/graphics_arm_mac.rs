@@ -6,11 +6,13 @@ use crate::metrics::graphics::device::{GraphicsDevice, GraphicsExt};
 use crate::metrics::histogram::HistogramKind;
 use crate::metrics::CPUTimeApp;
 use crate::util::percent_of;
-use core_foundation::base::{kCFAllocatorDefault, CFType, TCFType};
+use core_foundation::array::CFArray;
+use core_foundation::base::{kCFAllocatorDefault, CFType, ItemRef, TCFType};
 use core_foundation::dictionary::{CFDictionary, CFMutableDictionaryRef};
 use core_foundation::number::CFNumber;
 use core_foundation::string::{CFString, CFStringRef};
 use objc2_metal::{MTLCreateSystemDefaultDevice, MTLDevice};
+use std::collections::HashMap;
 use std::fmt;
 use std::os::raw::c_char;
 
@@ -26,12 +28,19 @@ extern "C" {}
 extern "C" {
     fn IOServiceMatching(name: *const c_char) -> CFMutableDictionaryRef;
     fn IOServiceGetMatchingService(port: u32, matching: CFMutableDictionaryRef) -> u32;
+    fn IOServiceGetMatchingServices(
+        port: u32,
+        matching: CFMutableDictionaryRef,
+        iter: *mut u32,
+    ) -> i32;
+    fn IORegistryEntryGetChildIterator(entry: u32, plane: *const c_char, iter: *mut u32) -> i32;
     fn IORegistryEntryCreateCFProperty(
         entry: u32,
         key: CFStringRef,
         allocator: core_foundation::base::CFAllocatorRef,
         options: u32,
     ) -> *const std::ffi::c_void;
+    fn IOIteratorNext(iter: u32) -> u32;
     fn IOObjectRelease(object: u32) -> i32;
 }
 
@@ -55,6 +64,87 @@ fn get_gpu_property(key: &'static str) -> Option<CFType> {
             return None;
         }
         Some(CFType::wrap_under_create_rule(property))
+    }
+}
+
+fn get_gpu_process_time() -> HashMap<u32, u64> {
+    let mut process_map = HashMap::new();
+    let mut gpu_iter = 0;
+    unsafe {
+        let gpus = IOServiceGetMatchingServices(
+            0,
+            IOServiceMatching(b"IOAccelerator\0".as_ptr().cast()),
+            &mut gpu_iter,
+        );
+        if gpus == 0 {
+            loop {
+                let gpu = IOIteratorNext(gpu_iter as u32);
+                if gpu == 0 {
+                    break;
+                }
+                let mut child_iter = 0;
+                let children = IORegistryEntryGetChildIterator(
+                    gpu,
+                    b"IOService\0".as_ptr().cast(),
+                    &mut child_iter,
+                );
+                IOObjectRelease(gpu);
+                if children == 0 {
+                    loop {
+                        let child = IOIteratorNext(child_iter as u32);
+                        if child == 0 {
+                            break;
+                        }
+                        if let Some(details) = get_process_details(child) {
+                            *process_map.entry(details.0).or_insert(0) += details.1;
+                        }
+                        IOObjectRelease(child);
+                    }
+                }
+                IOObjectRelease(child_iter);
+            }
+        }
+        IOObjectRelease(gpu_iter);
+    }
+    process_map
+}
+
+fn get_process_details(process: u32) -> Option<(u32, u64)> {
+    let pid: u32 = get_property(process, "IOUserClientCreator")?
+        .downcast::<CFString>()?
+        .to_string()
+        .strip_prefix("pid ")?
+        .split(",")
+        .next()?
+        .trim()
+        .parse()
+        .ok()?;
+    // example
+    //   |     "AppUsage" = ({"API"="Metal","lastSubmittedTime"=691194931805708,"accumulatedGPUTime"=44590351755416},
+    // {"API"="Metal","lastSubmittedTime"=686755755927166,"accumulatedGPUTime"=274960833},
+    // {"API"="Metal","lastSubmittedTime"=628263139290541,"accumulatedGPUTime"=327222583})
+    //   |     "IOUserClientCreator" = "pid 394, WindowServer"
+    let mut usage: u64 = 0;
+    let usages = get_property(process, "AppUsage")?.downcast::<CFArray>()?;
+    let key = CFString::from_static_string("accumulatedGPUTime");
+    for u in usages.into_iter() {
+        let dict: CFDictionary<CFString, CFType> =
+            unsafe { CFDictionary::wrap_under_get_rule((*u).cast()) };
+        // in ns
+        usage += dict.find(&key)?.downcast::<CFNumber>()?.to_i64()? as u64;
+    }
+    Some((pid, usage))
+}
+
+fn get_property(entry: u32, key: &'static str) -> Option<CFType> {
+    let key_s = CFString::from_static_string(key);
+    let p = unsafe {
+        IORegistryEntryCreateCFProperty(entry, key_s.as_concrete_TypeRef(), kCFAllocatorDefault, 0)
+    };
+    if !p.is_null() {
+        return unsafe { Some(CFType::wrap_under_create_rule(p)) };
+    } else {
+        return None;
     }
 }
 
@@ -134,7 +224,20 @@ impl GraphicsExt for CPUTimeApp {
         }
     }
 
-    fn update_gpu_utilization(&mut self) {}
+    fn update_gpu_utilization(&mut self) {
+        for proc in self.process_map.values_mut() {
+            proc.gpu_usage = 0;
+        }
+        let tick_ns = self.histogram_map.tick.as_nanos() as f64;
+        for p in get_gpu_process_time().iter() {
+            let proc = self.process_map.get_mut(&p.0);
+            if let Some(proc) = proc {
+                proc.gpu_usage =
+                    (p.1.saturating_sub(proc.previous_gpu_time) as f64 / tick_ns * 100.0) as u64;
+                proc.previous_gpu_time = *p.1;
+            }
+        }
+    }
 }
 
 impl fmt::Display for GraphicsDevice {
