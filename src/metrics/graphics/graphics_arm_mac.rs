@@ -7,7 +7,7 @@ use crate::metrics::histogram::HistogramKind;
 use crate::metrics::CPUTimeApp;
 use crate::util::percent_of;
 use core_foundation::array::CFArray;
-use core_foundation::base::{kCFAllocatorDefault, CFType, ItemRef, TCFType};
+use core_foundation::base::{kCFAllocatorDefault, CFType, TCFType};
 use core_foundation::dictionary::{CFDictionary, CFMutableDictionaryRef};
 use core_foundation::number::CFNumber;
 use core_foundation::string::{CFString, CFStringRef};
@@ -78,7 +78,7 @@ fn get_gpu_process_time() -> HashMap<u32, u64> {
         );
         if gpus == 0 {
             loop {
-                let gpu = IOIteratorNext(gpu_iter as u32);
+                let gpu = IOIteratorNext(gpu_iter);
                 if gpu == 0 {
                     break;
                 }
@@ -91,7 +91,7 @@ fn get_gpu_process_time() -> HashMap<u32, u64> {
                 IOObjectRelease(gpu);
                 if children == 0 {
                     loop {
-                        let child = IOIteratorNext(child_iter as u32);
+                        let child = IOIteratorNext(child_iter);
                         if child == 0 {
                             break;
                         }
@@ -142,9 +142,9 @@ fn get_property(entry: u32, key: &'static str) -> Option<CFType> {
         IORegistryEntryCreateCFProperty(entry, key_s.as_concrete_TypeRef(), kCFAllocatorDefault, 0)
     };
     if !p.is_null() {
-        return unsafe { Some(CFType::wrap_under_create_rule(p)) };
+        unsafe { Some(CFType::wrap_under_create_rule(p)) }
     } else {
-        return None;
+        None
     }
 }
 
@@ -230,10 +230,14 @@ impl GraphicsExt for CPUTimeApp {
         }
         let tick_ns = self.histogram_map.tick.as_nanos() as f64;
         for p in get_gpu_process_time().iter() {
-            let proc = self.process_map.get_mut(&p.0);
+            let proc = self.process_map.get_mut(p.0);
             if let Some(proc) = proc {
-                proc.gpu_usage =
-                    (p.1.saturating_sub(proc.previous_gpu_time) as f64 / tick_ns * 100.0) as u64;
+                let elapsed_gpu_time = p.1.saturating_sub(proc.previous_gpu_time);
+                if (elapsed_gpu_time as f64) < tick_ns {
+                    proc.gpu_usage = (p.1.saturating_sub(proc.previous_gpu_time) as f64 / tick_ns
+                        * 100.0) as u64;
+                }
+
                 proc.previous_gpu_time = *p.1;
             }
         }
